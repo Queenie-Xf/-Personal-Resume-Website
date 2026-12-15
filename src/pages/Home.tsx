@@ -23,13 +23,14 @@ const stops = [
   'education',
   'summit',
 ]
-const centers = [212, 318, 178, 294, 174, 300, 204, 267]
+const centers = [212, 318, 232, 294, 174, 300, 204, 267]
 const stepCount = 5
 const levels = (stops.length - 1) * stepCount
 const heightAt = (i: number) => 620 - 34 * i
 const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1])
 // Each row offers two possible stances. Named waypoints must be visited.
 const rows = Array.from({ length: levels + 1 }, (_, i) => {
+  if (i >= 6 && i <= 10) return [[i === 6 ? 275 : 232, heightAt(i)] as Point]
   const k = Math.floor(i / stepCount),
     u = (i % stepCount) / stepCount
   const x = centers[k] + ((centers[k + 1] ?? centers[k]) - centers[k]) * u
@@ -76,13 +77,20 @@ const smooth = (t: number) => {
 }
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 function grasp(row: number, side: number, foot: boolean): Point {
+  if (row === 5 && foot) return side > 0 ? [381, 461] : [273, 514]
+  if (row === 7) return [232 + side * (foot ? 30 : 33), foot ? 425 : 315]
+  if (row === 10) return [232 + side * (foot ? 39 : 15), foot ? 345 : 185]
+  if (row === 20 && !foot && side === 1) return [243, heightAt(row) - 47]
+  if (row === 20 && foot) return [174 + side * 85, heightAt(row) + 50]
+  if (row === 30 && foot && side === 1) return [258, heightAt(row) - 3]
+
   if (
     row >= 0 &&
     row % stepCount === 0 &&
     !foot &&
     side === direction(row / stepCount)
   )
-    return orange(row / stepCount)
+    return waypoint(row / stepCount)
   const [x, y] = row < 0 ? approach : path[row]
   return [
     x +
@@ -92,16 +100,16 @@ function grasp(row: number, side: number, foot: boolean): Point {
   ]
 }
 const direction = (i: number) => (centers[i] > 250 ? 1 : -1)
-const orange = (i: number): Point => [
-  centers[i] + direction(i) * 53,
+const waypoint = (i: number): Point => [
+  centers[i] + (i === 2 ? 0 : direction(i) * 53),
   heightAt(i * stepCount) - 95,
 ]
 const poseNames = [
   'Chalk up',
-  'Side pull',
-  'Dyno',
+  'Drop knee',
+  'Double dyno',
   'Back flag',
-  'Balance',
+  'Stemming',
   'One-arm turn',
   'High step',
   'Top out',
@@ -143,7 +151,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
   const action = weight * (0.58 + 0.42 * pulse)
   const flag = station === 3 ? weight * (0.85 + 0.15 * pulse) : 0
   const balance = station === 4 ? action : 0
-  const turn = station === 1 ? action : 0
+  const turn = station === 1 ? weight * (0.25 + 0.75 * smooth(beat / 0.85)) : 0
   // The gripping hand stays in world space. Project shoulders and hips
   // separately around a vertical axis; the pelvis follows the shoulders.
   const lock = station === 5 ? weight * envelope(beat, 0, 0.62, 2.58, 3.28) : 0
@@ -151,40 +159,52 @@ function Figure({ p, replay }: { p: number; replay: number }) {
   const pelvis = station === 5 ? 2 * Math.PI * smooth((beat - 0.72) / 1.88) : 0
   const front = Math.cos(yaw) < 0
   const depth = Math.sin(yaw)
-  const anchor = orange(station)
+  const anchor = waypoint(station)
   const high = station === 6 ? action : 0
-  const jump = station === 2 ? Math.min(1, Math.max(0, (p - 8.5) / 1.5)) : 0
-  const crouch = envelope(jump, 0, 0.26, 0.29, 0.49)
-  const flight = envelope(jump, 0.38, 0.57, 0.73, 0.89)
-  const absorb = envelope(jump, 0.7, 0.86, 0.88, 1)
+  // Start holds, leg drive, ballistic flight, matched catch and foot recovery.
+  const jumping = p >= 7 && p <= 10
+  const jump = (p - 7) / 3
+  const drive = smooth((jump - 0.24) / 0.15)
+  const air = Math.max(0, Math.min(1, (jump - 0.39) / 0.22))
+  const load = envelope(jump, 0.61, 0.73, 0.74, 0.96)
+  const kick = Math.sin(Math.PI * smooth((jump - 0.58) / 0.42))
+  const rise =
+    382 +
+    22 * smooth(jump / 0.23) -
+    67 * drive -
+    45 * (2 * air - air * air) +
+    15 * load -
+    12 * smooth((jump - 0.76) / 0.24)
   const k = Math.min(levels - 1, Math.floor(p)),
     f = p - k
   const [ax, ay] = k < 0 ? approach : path[k],
     [bx, by] = path[k + 1]
-  const x = mix(
-    mix(ax, bx, smooth(f)) +
-      turn * dir * 15 -
-      flag * dir * 24 +
-      balance * -26 +
-      4 * breathe,
-    anchor[0] - 15 * Math.cos(yaw) + 8 * Math.sin(pelvis),
-    lock,
-  )
-  const y = mix(
-    mix(ay, by, smooth(f)) +
-      4 * Math.sin(f * Math.PI * 2) +
-      crouch * 19 -
-      flight * 21 +
-      absorb * 8 -
-      4 * breathe,
-    anchor[1] + 78 + 3 * Math.cos(yaw),
-    lock,
-  )
+  const x = jumping
+    ? 232 + kick * 19
+    : mix(
+        mix(ax, bx, smooth(f)) +
+          turn * dir * 15 -
+          flag * dir * 24 +
+          balance * 6 +
+          4 * breathe,
+        anchor[0] - 15 * Math.cos(yaw) + 8 * Math.sin(pelvis),
+        lock,
+      )
+  const y = jumping
+    ? rise
+    : mix(
+        mix(ay, by, smooth(f)) +
+          4 * Math.sin(f * Math.PI * 2) +
+          turn * 7 -
+          4 * breathe,
+        anchor[1] + 78 + 3 * Math.cos(yaw),
+        lock,
+      )
   const lean =
     (6 * Math.cos(p * 1.3) +
       turn * dir * 17 +
       flag * dir * 20 -
-      balance * -9 +
+      balance * 7 +
       high * 10) *
       (1 - lock) +
     depth * 6
@@ -202,20 +222,22 @@ function Figure({ p, replay }: { p: number; replay: number }) {
       ex = mix(ex, u, w)
       ey = mix(ey, v, w)
     }
-    if (jump > 0 && jump < 1) {
-      const from = grasp(9, side, foot),
-        to = grasp(10, side, foot)
-      const t0 = smooth((jump - 0.02) / 0.19)
-      const t1 = smooth(
-        (jump - (foot ? 0.41 : 0.36)) /
-          (foot ? 0.58 : side === dir ? 0.33 : 0.48),
-      )
-      const start = grasp(8, side, foot)
-      ex = mix(mix(start[0], from[0], t0), to[0], t1)
-      ey = mix(mix(start[1], from[1], t0), to[1], t1)
-      if (foot) {
-        ex += side * 17 * flight
-        ey -= flight * 12
+    if (jumping) {
+      const start = grasp(7, side, foot),
+        end = grasp(10, side, foot)
+      if (!foot) {
+        const release = smooth((jump - 0.345) / 0.265)
+        ex = mix(start[0], end[0], release)
+        ey = mix(start[1], end[1], release)
+      } else {
+        const off = smooth((jump - 0.39) / 0.2)
+        const recover = smooth((jump - (side < 0 ? 0.76 : 0.84)) / 0.16)
+        ex = mix(mix(start[0], x + side * 26 + kick * 26, off), end[0], recover)
+        ey = mix(
+          mix(start[1], y + 86 - kick * (side > 0 ? 41 : 18), off),
+          end[1],
+          recover,
+        )
       }
     }
     if (!foot) {
@@ -235,19 +257,11 @@ function Figure({ p, replay }: { p: number; replay: number }) {
         clap,
       )
       if (side !== dir) {
-        reach(x + side * 87, y - 36, balance)
         reach(x - 49 * Math.cos(yaw) - 26 * depth, y + 3 - 15 * depth, lock)
-        if (jump > 0.48 && jump < 0.84)
-          reach(
-            x + side * 47,
-            y - 88,
-            Math.sin(((jump - 0.48) / 0.36) * Math.PI),
-          )
       }
     } else {
       if (side === dir) reach(x - dir * 73, y + 48, flag)
-      if (side !== dir) reach(x + side * 92, y + 21, balance)
-      if (side !== dir) reach(x + side * 66, y - 28, high)
+
       reach(
         x +
           side * 24 * Math.cos(pelvis) +
@@ -270,8 +284,10 @@ function Figure({ p, replay }: { p: number; replay: number }) {
       side *
       (foot ? -1 : 1) *
       Math.cos(foot ? pelvis : yaw)
-    const jx = (sx + ex) / 2 - (dy / d) * curve,
-      jy = (sy + ey) / 2 + (dx / d) * curve
+    // Foothold stays fixed while the outside edge pivots and the knee turns in.
+    const fold = foot && side === 1 ? turn : 0
+    const jx = mix((sx + ex) / 2 - (dy / d) * curve, x + 16, fold)
+    const jy = mix((sy + ey) / 2 + (dx / d) * curve, y + 45, fold)
     const line =
       'M' + sx + ' ' + sy + ' L' + jx + ' ' + jy + ' ' + ex + ' ' + ey
     return (
@@ -300,7 +316,13 @@ function Figure({ p, replay }: { p: number; replay: number }) {
         {foot ? (
           <g
             transform={
-              'translate(' + ex + ' ' + ey + ') rotate(' + side * 12 + ')'
+              'translate(' +
+              ex +
+              ' ' +
+              ey +
+              ') rotate(' +
+              (side * 12 - fold * 65) +
+              ')'
             }
           >
             <path
@@ -310,7 +332,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
             />
             <path
               d={'M0 0L' + side * 13 + ' 4'}
-              stroke="#dd9862"
+              stroke="#91cecf"
               strokeWidth="3"
             />
           </g>
@@ -407,7 +429,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
                   d="M-9 -75Q-36 -81 -32 -52T-46 -26Q-20 -26 -21 -51T-9 -69"
                   fill="url(#hair)"
                 />
-                <circle cx="-14" cy="-73" r="4" fill="#ee9a6e" />
+                <circle cx="-14" cy="-73" r="4" fill="#5ec4b2" />
               </g>
             </g>
           </g>
@@ -420,7 +442,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
         />
         <g opacity={front ? 0 : 1}>
           <path d="M-11 -5L-8 11Q0 16 9 11L11 -5Z" fill="url(#chalk)" />
-          <ellipse cy="-5" rx="11" ry="3.5" fill="#ffe4be" />
+          <ellipse cy="-5" rx="11" ry="3.5" fill="#b4fcef" />
         </g>
       </g>
       {flag > 0 && limb(1, true)}
@@ -449,12 +471,12 @@ function Ascent({
       return
     const start = performance.now()
     function step(now: number) {
-      const fraction = (now - start) / 1200
+      const fraction = (now - start) / 1890
       if (fraction >= 1) {
         repeat(null)
         return
       }
-      repeat(8.5 + fraction * 1.5)
+      repeat(7 + fraction * 3)
       task.current = requestAnimationFrame(step)
     }
     task.current = requestAnimationFrame(step)
@@ -497,9 +519,11 @@ function Ascent({
           ? goal
           : current < 0 && goal === 0
             ? Math.min(0, current + dt / 1100)
-            : goal === 10 && current >= 8.32 && current < 10
-              ? Math.min(10, current + dt / 690)
-              : current + diff * (1 - Math.exp(-dt / 105))
+            : goal === 10 && current >= 6.95 && current < 10
+              ? Math.min(10, current + dt / 630)
+              : goal === 10 && current < 6.95
+                ? Math.min(7, current + diff * (1 - Math.exp(-dt / 105)))
+                : current + diff * (1 - Math.exp(-dt / 105))
       set(current)
       frame = current === goal ? 0 : requestAnimationFrame(animate)
     }
@@ -566,7 +590,9 @@ function Ascent({
       window.removeEventListener('keydown', key)
     }
   }, [])
-  const camera = heightAt(p) - 580 + (215 * p) / levels
+  // Frame the landing before takeoff so camera motion does not cancel the flight.
+  const cameraStep = p >= 5 && p < 10 ? 5 + 5 * smooth((p - 5) / 2.5) : p
+  const camera = heightAt(cameraStep) - 580 + (215 * cameraStep) / levels
   const index = Math.max(0, Math.round(p / stepCount))
   return (
     <aside
@@ -576,7 +602,7 @@ function Ascent({
       <div className="rockHint">
         <span>{zh ? '攀岩导航' : 'Climb to explore'}</span>{' '}
         {zh
-          ? '点橙色岩点，左侧直达对应章节'
+          ? '点薄荷青岩点，左侧直达对应章节'
           : 'Select a hold to jump to its section'}
       </div>
       <svg
@@ -589,11 +615,11 @@ function Ascent({
             pants: ['#a1bfdb', '#425570'],
             vest: ['#ffffff', '#a1b5c7'],
             skin: ['#ffdbb7', '#c78b71'],
-            chalk: ['#ffbc8d', '#b55233'],
+            chalk: ['#acf0dd', '#308575'],
             hair: ['#64728a', '#101824'],
             slate: ['#445366', '#18202a'],
             blue: ['#b7d2f0', '#506c90'],
-            peach: ['#ffca9f', '#cf704b'],
+            jade: ['#b5ffed', '#299989'],
             mint: ['#b0ddd3', '#467674'],
           }).map(([id, colors]) => (
             <linearGradient key={id} id={id} x2=".7" y2="1">
@@ -657,7 +683,7 @@ function Ascent({
         {assist && (
           <polyline
             points={path.map((v) => v.join(',')).join(' ')}
-            stroke="#efbc92"
+            stroke="#83cfc6"
             opacity=".68"
             strokeWidth="1.6"
             strokeDasharray="4 7"
@@ -686,7 +712,17 @@ function Ascent({
                 {[-1, 1].map((side) =>
                   [false, true].map((foot) => {
                     const [a, b] = grasp(i, side, foot)
-                    const near = Math.abs(i - p) < 1.1
+                    if (
+                      i === 8 ||
+                      i === 9 ||
+                      (!foot &&
+                        i % stepCount === 0 &&
+                        (i === 10 || side === direction(i / stepCount)))
+                    )
+                      return null
+                    const near =
+                      Math.abs(i - p) < 1.1 ||
+                      ((i === 7 || i === 10) && p >= 6 && p <= 10.5)
                     if (!near && (foot || side !== (i % 2 ? 1 : -1)))
                       return null
                     return (
@@ -715,10 +751,10 @@ function Ascent({
         )}
         {stops.map((id, i) => {
           const left = centers[i] > 250
-          const [x, y] = orange(i)
+          const [x, y] = waypoint(i)
           const visible = y - camera > 94 && y - camera < 728
           const tutorial = i === 2 && p < 1 && !tried
-          const offset = left ? -127 : 127
+          const offset = (left ? -1 : 1) * (i === 2 ? 140 : 127)
           return (
             visible && (
               <a
@@ -755,19 +791,25 @@ function Ascent({
                 <circle
                   className="halo"
                   r="29"
-                  stroke="#ffbd91"
+                  stroke="#9af9dc"
                   fill="none"
                   strokeWidth="2"
                 />
                 <circle r="35" fill="transparent" />
                 <use
                   href="#rock"
-                  fill="url(#peach)"
-                  transform={'rotate(' + (left ? 16 : -16) + ') scale(1.32)'}
+                  fill="url(#jade)"
+                  transform={
+                    i === 2
+                      ? 'scale(2.15 1.3)'
+                      : 'rotate(' + (left ? 16 : -16) + ') scale(1.32)'
+                  }
                 />
                 <g
                   transform={
-                    'translate(' + offset + (index === i ? ' -43)' : ' 0)')
+                    'translate(' +
+                    offset +
+                    (index === i ? ' -43)' : i < index ? ' 49)' : ' 0)')
                   }
                 >
                   <rect
@@ -788,19 +830,6 @@ function Ascent({
                     {names[i]} {index === i ? '✓' : '↗'}
                   </text>
                 </g>
-                {tutorial && (
-                  <g className="tapDemo" pointerEvents="none">
-                    <path
-                      d="M0 22 L2 58 12 50 20 66 27 62 19 46 33 45Z"
-                      stroke="#1c2430"
-                      strokeWidth="2"
-                      fill="#fff"
-                    />
-                    <text x="40" y="60" fontSize="18" fill="#ffccaa">
-                      {zh ? '点这里看项目' : 'Try this hold'}
-                    </text>
-                  </g>
-                )}
               </a>
             )
           )
@@ -836,9 +865,15 @@ function Ascent({
             ↻{' '}
             {zh
               ? '重播' +
-                ['', '侧身', '跳抓', '背旗', '平衡', '单手转体', '高抬脚'][
-                  index
-                ]
+                [
+                  '',
+                  '折膝',
+                  '双手飞跃',
+                  '背旗',
+                  '双脚对撑',
+                  '单手转体',
+                  '高抬脚',
+                ][index]
               : 'Replay move'}
           </button>
         )}
@@ -923,14 +958,14 @@ function Lab({ trail, zh }: { trail: boolean; zh: boolean }) {
             />
             <path
               d={'M' + v * 30 + ' 4 V124'}
-              stroke="#ffba94"
+              stroke="#86e6d8"
               strokeDasharray="4 3"
             />
             <circle
               cx={v * 30}
               cy={130 - heights[v * 10] / 5}
               r="4"
-              fill="#ffba94"
+              fill="#86e6d8"
             />
             {[0, 3, 6, 9, 12].map((x) => (
               <text
@@ -1071,7 +1106,7 @@ export default function Home() {
   const [lang, language] = useState<Lang>('zh')
   const zh = lang === 'zh',
     t = content[lang]
-  const [expanded, expand] = useState([false, false])
+
   const [preview, focus] = useState(-1)
   const [active, mark] = useState(0)
   const [panel, show] = useState('ask')
@@ -1256,71 +1291,87 @@ export default function Home() {
                       className="projectToggle"
                       onPointerEnter={() => focus(j + 2)}
                       onPointerLeave={() => focus(-1)}
+                      aria-haspopup="dialog"
                       aria-controls={'work-' + j}
-                      aria-expanded={expanded[j]}
-                      onClick={() =>
-                        expand((old) => old.map((v, n) => (n === j ? !v : v)))
-                      }
+                      onClick={() => {
+                        const modal = document.getElementById(
+                          'work-' + j,
+                        ) as HTMLDialogElement
+                        modal.showModal()
+                        modal.scrollTop = 0
+                      }}
                     >
                       {j ? 'TrailMind' : 'ChatDB'}
                       <span>
-                        {expanded[j]
-                          ? zh
-                            ? '收起'
-                            : 'Collapse'
-                          : zh
-                            ? '点击展开'
-                            : 'View project'}
-                        <Plus size={19} />
+                        {zh ? '查看项目' : 'View project'}
+                        <ArrowUpRight size={19} />
                       </span>
                     </button>
                   </h4>
-                  <div
+                  <dialog
+                    className="projectModal"
                     id={'work-' + j}
-                    hidden={!expanded[j]}
-                    className="projectBody"
+                    aria-labelledby={'project-title-' + j}
+                    onClick={(e) => {
+                      if (e.target === e.currentTarget) e.currentTarget.close()
+                    }}
                   >
-                    <p>
-                      {j
-                        ? zh
-                          ? '把天气、路线指南和群聊偏好整合成出行建议。'
-                          : 'Trail suggestions based on weather, guides and group preferences.'
-                        : zh
-                          ? '用日常语言查询旅行数据，自动生成 SQL 或 NoSQL 查询。'
-                          : 'Ask travel questions in plain language and generate SQL or NoSQL queries.'}
-                    </p>
-                    <Lab trail={!!j} zh={zh} />
-                    <div className="tags">
-                      {p.tags.map((tag) => (
-                        <span key={tag}>{tag}</span>
-                      ))}
-                    </div>
-                    <div className="row">
-                      <button className="try" onClick={() => open(String(j))}>
-                        {zh ? '更多示例' : 'More samples'}{' '}
-                        <ArrowUpRight size={16} />
-                      </button>
-                      {!j && (
-                        <a href={contact.githubUrl + '/query-chatDB'}>
-                          GitHub ↗
-                        </a>
-                      )}
-                    </div>
-                    <details>
-                      <summary>
-                        {zh ? '项目详情' : 'Case study'}
-                        <Plus size={17} />
-                      </summary>
-                      <div className="fade">
-                        <small>{p.period}</small>
-                        {p.highlights.map((h) => (
-                          <p key={h.label}>
-                            <b>{h.label}</b>　{h.text}
-                          </p>
+                    <div className="projectBody">
+                      <div className="modalHead">
+                        <h4 id={'project-title-' + j}>
+                          {j ? 'TrailMind' : 'ChatDB'}
+                        </h4>
+                        <button
+                          aria-label={zh ? '关闭' : 'Close'}
+                          onClick={(e) =>
+                            e.currentTarget.closest('dialog')?.close()
+                          }
+                        >
+                          <X />
+                        </button>
+                      </div>
+                      <p>
+                        {j
+                          ? zh
+                            ? '把天气、路线指南和群聊偏好整合成出行建议。'
+                            : 'Trail suggestions based on weather, guides and group preferences.'
+                          : zh
+                            ? '用日常语言查询旅行数据，自动生成 SQL 或 NoSQL 查询。'
+                            : 'Ask travel questions in plain language and generate SQL or NoSQL queries.'}
+                      </p>
+                      <Lab trail={!!j} zh={zh} />
+                      <div className="tags">
+                        {p.tags.map((tag) => (
+                          <span key={tag}>{tag}</span>
                         ))}
                       </div>
-                    </details>
-                  </div>
+                      <div className="row">
+                        <button className="try" onClick={() => open(String(j))}>
+                          {zh ? '更多示例' : 'More samples'}{' '}
+                          <ArrowUpRight size={16} />
+                        </button>
+                        {!j && (
+                          <a href={contact.githubUrl + '/query-chatDB'}>
+                            GitHub ↗
+                          </a>
+                        )}
+                      </div>
+                      <details>
+                        <summary>
+                          {zh ? '项目详情' : 'Case study'}
+                          <Plus size={17} />
+                        </summary>
+                        <div className="fade">
+                          <small>{p.period}</small>
+                          {p.highlights.map((h) => (
+                            <p key={h.label}>
+                              <b>{h.label}</b>　{h.text}
+                            </p>
+                          ))}
+                        </div>
+                      </details>
+                    </div>
+                  </dialog>
                 </article>
               ))}
             {i === 2 &&
