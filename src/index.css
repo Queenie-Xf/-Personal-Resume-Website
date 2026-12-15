@@ -513,90 +513,93 @@ body {
     height: 32px;
   }
 }
+.play {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: #ffc59f;
+  margin: 22px 0;
+}
 .boulder {
-  margin: 18px 0 10px;
+  margin-bottom: 58px;
 }
-.wall {
-  position: relative;
-  border-radius: 16px;
+.field {
+  border-radius: 18px;
   overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
 }
-.wall svg {
+.field:active {
+  cursor: grabbing;
+}
+.field:focus-visible {
+  outline: 2px solid #ffccaa;
+}
+.field svg {
   display: block;
 }
-.wall button {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  width: 11%;
-  height: 25%;
-  justify-content: center;
-}
-.wall button span {
-  position: absolute;
-  bottom: 58%;
-  font-weight: 600;
-  font-size: 11px;
-  line-height: 18px;
-  color: #ffe2c9;
-  text-shadow: 0 1px 3px #111;
-}
-.wall button:after {
-  content: '';
-  width: 72%;
-  height: 72%;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  transition: 0.3s;
-}
-.wall button:is(:hover, :focus-visible, [aria-pressed='true']):after {
-  border-color: #ffcea6;
-  background: #ffcea615;
-}
-.climbBar {
+.routeHead,
+.routeFoot,
+.pad {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: #bfcbdc;
+  gap: 12px;
+  font-size: 14px;
+  flex-wrap: wrap;
 }
-.climbBar span {
-  margin-right: auto;
+.routeHead {
+  margin-bottom: 14px;
 }
-.climbBar button {
-  padding: 1px 6px;
+.routeHead b {
   font-size: 20px;
 }
-.climbBar a {
-  color: #ffbe99;
-  margin-left: 6px;
+.routeHead span,
+.pad span {
+  color: #abbcd1;
+  font-size: 13px;
 }
-h1 {
-  margin: 10px 0 6px;
+.routeHead button,
+.routeFoot button,
+.routeFoot strong,
+.pad span {
+  margin-left: auto;
 }
-.links {
-  margin-top: 2vh;
+.routeFoot {
+  margin: 14px 0;
 }
-nav a {
-  height: 35px;
+.routeFoot a {
+  color: #c5f0df;
 }
-@media (min-width: 851px) and (max-height: 830px) {
-  .boulder {
-    width: min(100%, 42vh);
-    margin: 8px 0;
+.routeFoot button {
+  color: #ffc59f;
+}
+.pad button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #465363;
+  background: #242d3b;
+  justify-content: center;
+  border-radius: 12px;
+  touch-action: none;
+  user-select: none;
+  font-size: 22px;
+}
+.pad button:active {
+  background: #455971;
+}
+@media (max-width: 520px) {
+  .pad {
+    gap: 5px;
   }
-  nav a {
-    height: 30px;
+  .pad span {
+    font-size: 11px;
   }
-  header {
-    padding: 0;
-  }
-  h1 {
-    font-size: 54px;
-  }
-}
-@media (max-width: 400px) {
-  .climbBar {
+  .routeHead {
+    gap: 8px;
     font-size: 12px;
-    gap: 2px;
+  }
+  .routeHead b {
+    font-size: 16px;
   }
 }
