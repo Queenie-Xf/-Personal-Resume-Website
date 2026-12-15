@@ -414,7 +414,7 @@ body {
 }
 .chart button:hover,
 .chart p {
-  color: #ffbf97;
+  color: #83e5ce;
 }
 .chart .cap button {
   text-decoration: underline;
@@ -471,7 +471,7 @@ body {
 .track em {
   position: absolute;
   top: -12px;
-  background: #ffba94;
+  background: #86e6d8;
   height: 34px;
   width: 2px;
 }
@@ -612,7 +612,7 @@ footer h2 {
   cursor: pointer;
 }
 .station:hover text {
-  fill: #ffbd8b;
+  fill: #83e5ce;
 }
 .station:hover use {
   filter: brightness(1.35);
@@ -627,7 +627,7 @@ footer h2 {
   font-size: 13px;
 }
 .status button {
-  color: #ffcca7;
+  color: #83e5ce;
 }
 .status button[aria-pressed='false'] {
   color: #b3c0cf;
@@ -824,7 +824,7 @@ footer h2 {
 }
 #projects article:target .projectToggle,
 #projects article:hover .projectToggle {
-  color: #ffc7a3;
+  color: #83e5ce;
 }
 .rockHint {
   position: absolute;
@@ -833,13 +833,13 @@ footer h2 {
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
-  color: #ffcfac;
+  color: #83e5ce;
   font-size: 14px;
   pointer-events: none;
 }
 .rockHint i {
-  background: #ffac73;
-  box-shadow: 0 0 12px #ffaf75;
+  background: #83e5ce;
+  box-shadow: 0 0 12px #83e5ce;
 }
 .station text {
   paint-order: stroke;
@@ -870,16 +870,16 @@ footer h2 {
 }
 .station:hover text,
 .station[aria-current] text {
-  fill: #ffd3af;
+  fill: #c1f9ee;
 }
 .site:has(#chatdb:hover) [data-stop='chatdb'] text,
 .site:has(#trailmind:hover) [data-stop='trailmind'] text {
-  fill: #ffc28f;
+  fill: #83e5ce;
   font-weight: 700;
 }
 .site:has([data-stop='chatdb']:hover) #chatdb h4,
 .site:has([data-stop='trailmind']:hover) #trailmind h4 {
-  color: #ffc28f;
+  color: #83e5ce;
 }
 @media (max-width: 650px) {
   .rockHint {
@@ -909,7 +909,7 @@ footer h2 {
   gap: 16px;
   width: fit-content;
   margin-top: 30px;
-  color: #ffbf95;
+  color: #83e5ce;
   font-size: 17px;
   line-height: 1.55;
 }
@@ -932,12 +932,12 @@ footer h2 {
   transform: rotate(-18deg);
   border-radius: 55% 37% 60% 35%;
   background:
-    radial-gradient(circle at 54% 48%, #593e32 6%, transparent 8%),
-    linear-gradient(165deg, #ffe1be, #efa071 54%, #b86c4a 56%, #834633);
+    radial-gradient(circle at 54% 48%, #173635 6%, transparent 8%),
+    linear-gradient(165deg, #c1f9ee, #69d6bc 54%, #359585 56%, #27655d);
   box-shadow: 0 4px 8px #0005;
 }
 nav a.match {
-  color: #ffbc90;
+  color: #83e5ce;
 }
 .rockHint {
   font-size: 14px;
@@ -945,22 +945,22 @@ nav a.match {
 }
 .rockHint span {
   margin-right: 9px;
-  color: #ffbb8b;
+  color: #83e5ce;
   font-weight: 600;
 }
 .station .tagBg {
   fill: #1d2735;
-  stroke: #eeb48e;
+  stroke: #72c9ba;
   stroke-width: 1.4;
   transition: fill 0.2s;
 }
 .station text {
   stroke: none;
-  fill: #ffe2ce;
+  fill: #c1f9ee;
 }
 .station:is(.lit, .tutorial, :hover, :focus-visible) .tagBg {
-  fill: #ffbd90;
-  stroke: #ffe1c9;
+  fill: #83e5ce;
+  stroke: #c1f9ee;
 }
 .station:is(.lit, .tutorial, :hover, :focus-visible) text {
   fill: #192331 !important;
@@ -968,29 +968,6 @@ nav a.match {
 .station[aria-current='true'],
 .station[aria-current='location'] {
   opacity: 0.81;
-}
-.station .tapDemo text {
-  fill: #ffcead !important;
-  paint-order: stroke;
-  stroke: #232d39;
-  stroke-width: 4px;
-}
-.tapDemo {
-  animation: tap 2.4s ease-in-out infinite;
-}
-@keyframes tap {
-  0%,
-  85%,
-  100% {
-    transform: translate(16px, 16px);
-  }
-  40%,
-  55% {
-    transform: translate(-1px, -12px);
-  }
-  48% {
-    transform: translate(-1px, -9px) scale(0.93);
-  }
 }
 .status {
   gap: 12px;
@@ -1000,7 +977,7 @@ nav a.match {
 .status a {
   border-radius: 35px;
   padding: 6px 12px;
-  background: #ffc69e;
+  background: #83e5ce;
   color: #18202a;
   font-weight: 600;
 }
@@ -1086,4 +1063,36 @@ nav a.match {
   .ascent:not(.baseScene) .status .replay {
     display: none;
   }
+}
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+.projectModal {
+  width: min(670px, 92vw);
+  max-height: 85dvh;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.projectBody {
+  padding: 0 clamp(18px, 4vw, 38px) 26px;
+}
+.modalHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #1a1f27;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.modalHead button {
+  padding: 10px;
+}
+.modalHead h4 {
+  margin: 0;
+}
+.projectModal .chart {
+  margin: 26px 0;
 }
