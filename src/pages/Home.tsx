@@ -12,116 +12,261 @@ import {
 import { contact, content, type Lang } from '../content'
 
 const ids = ['about', 'projects', 'experience', 'skills', 'education']
-function Postcard({ zh }: { zh: boolean }) {
-  const [page, set] = useState(0)
-  const titles = ['ChatDB', 'TrailMind', zh ? '工作经历' : 'Experience']
-  const hints = zh
-    ? ['用预算选酒店', '规划徒步距离', '查看我的工作成果']
-    : ['Find a stay', 'Plan a hike', 'Explore my work']
+const grip = (i: number) => [34 + 38 * i, 83 - 6 * i + (i % 2 ? -6 : 0)]
+const ledge = (i: number) => [34 + 38 * i, 169 - 6 * i + (i % 2 ? 0 : -9)]
+function Boulder({ zh, labels }: { zh: boolean; labels: string[] }) {
+  const [position, place] = useState(0)
+  const [target, aim] = useState(0)
+  const pos = useRef(0)
+  const [peek, preview] = useState<number | null>(null)
+  useEffect(() => {
+    const goal = target * 2
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      pos.current = goal
+      place(goal)
+      return
+    }
+    let id = 0,
+      previous = performance.now()
+    function step(now: number) {
+      const delta = goal - pos.current
+      pos.current +=
+        Math.sign(delta) *
+        Math.min(Math.abs(delta), Math.min(50, now - previous) / 570)
+      previous = now
+      place(pos.current)
+      if (pos.current !== goal) id = requestAnimationFrame(step)
+    }
+    id = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(id)
+  }, [target])
+  const n = Math.floor(position),
+    f = position - n
+  const ease = (u: number) => {
+    const a = Math.max(0, Math.min(1, u))
+    return a * a * (3 - 2 * a)
+  }
+  const body = n + ease(f),
+    x = 53 + 38 * body,
+    y = 129 - 6 * body - 3 * Math.sin(Math.PI * f)
+  const done = position === target * 2
+  function limb(side: number, leg: boolean) {
+    const t = ease(
+      (f - (leg ? (side > 0 ? 0.25 : 0.54) : side > 0 ? 0 : 0.36)) / 0.46,
+    )
+    const get = leg ? ledge : grip
+    const a = get(n + (side > 0 ? 1 : 0)),
+      b = get(n + (side > 0 ? 2 : 1))
+    const endX = a[0] + (b[0] - a[0]) * t,
+      endY = a[1] + (b[1] - a[1]) * t - 10 * Math.sin(t * Math.PI)
+    const sx = x + side * 8,
+      sy = y - (leg ? 0 : 26)
+    const dx = endX - sx,
+      dy = endY - sy,
+      d = Math.max(1, Math.hypot(dx, dy))
+    const bend =
+      Math.sqrt(Math.max(0, (leg ? 26 : 23) ** 2 - (d * d) / 4)) *
+      side *
+      (leg ? -1 : 1)
+    const mx = (sx + endX) / 2 - (dy / d) * bend,
+      my = (sy + endY) / 2 + (dx / d) * bend
+    return (
+      <g strokeLinecap="round" strokeLinejoin="round">
+        <path
+          d={
+            'M' + sx + ' ' + sy + 'L' + mx + ' ' + my + 'L' + endX + ' ' + endY
+          }
+          stroke={leg ? '#8296b8' : '#edbf9f'}
+          strokeWidth={leg ? 10 : 6}
+          fill="none"
+        />
+        {leg ? (
+          <path
+            d={'M' + endX + ' ' + endY + 'l' + side * 6 + ' 0'}
+            stroke="#182031"
+            strokeWidth="7"
+          />
+        ) : (
+          <circle cx={endX} cy={endY} r="4" fill="#ffd2ae" />
+        )}
+      </g>
+    )
+  }
   return (
-    <div className="post">
-      <a
-        key={page}
-        className="print"
-        href={'#' + ['chatdb', 'trailmind', 'experience'][page]}
-      >
-        <svg
-          viewBox="0 0 420 135"
-          preserveAspectRatio="xMaxYMid slice"
-          aria-hidden="true"
-        >
-          <rect
-            width="420"
-            height="135"
-            fill={['#d6dfe5', '#dadfcf', '#ebd8c6'][page]}
-          />
-          <circle cx="339" cy="42" r="25" fill="#d7835f" />
+    <div className="boulder">
+      <div className="wall">
+        <svg viewBox="0 0 420 190" width="100%" aria-hidden="true">
+          <defs>
+            <pattern
+              id="bolts"
+              width="21"
+              height="21"
+              patternUnits="userSpaceOnUse"
+            >
+              <circle cx="9" cy="9" r="1.2" fill="#101622" opacity=".5" />
+            </pattern>
+            <linearGradient id="stone" x2="1" y2="1">
+              <stop stopColor="#435164" />
+              <stop offset="1" stopColor="#27313f" />
+            </linearGradient>
+            <g id="hold">
+              <path
+                d="M-13 1Q-12 -6 2 -7Q14 -7 13 0L6 8L-7 7Z"
+                fill="currentColor"
+              />
+              <path
+                d="M-12 1L6 1 13 -1 6 8 -7 7Z"
+                fill="#18293e"
+                opacity=".36"
+              />
+              <circle r="1.5" fill="#28303e" />
+            </g>
+          </defs>
+          <rect width="420" height="190" fill="url(#stone)" />
           <path
-            fill="#9aafb9"
-            d="M120 135 235 62 261 74 310 39 372 88 420 54V135Z"
+            d="M0 0H235L0 134ZM420 92L268 190H420Z"
+            fill="#8fa1bc"
+            opacity=".12"
           />
           <path
-            fill="#f9f5e9"
-            d="M283 58 310 39 339 62 313 50 304 55 305 49Z"
+            d="M0 0L166 0 102 51ZM420 190H306L383 134Z"
+            fill="#111b2f"
+            opacity=".24"
           />
-          <path fill="#617e87" d="M130 135 Q230 118 286 79 T420 94V135Z" />
-          {page === 1 ? (
-            <>
-              {Array.from({ length: 38 }, (_, i) => (
-                <path
-                  key={i}
-                  transform={
-                    'translate(' +
-                    (213 + i * 6) +
-                    ' ' +
-                    (125 - 38 * Math.sin(i / 16) + 10 * Math.sin(i * 17)) +
-                    ')'
-                  }
-                  d="M0 -30 -6 -9 -3 -11 -9 5H9L3 -11 6 -9Z"
-                  fill="#324f52"
-                />
-              ))}
-            </>
-          ) : (
-            Array.from({ length: page ? 11 : 5 }, (_, i) => (
-              <g
-                key={i}
+          <rect width="420" height="190" fill="url(#bolts)" />
+          {Array.from({ length: 10 }, (_, i) => (
+            <g key={i}>
+              <use
+                href="#hold"
                 transform={
                   'translate(' +
-                  (237 + i * (page ? 17 : 35)) +
-                  ' ' +
-                  (page
-                    ? 36 + 25 * Math.sin(i * 4)
-                    : 74 + 9 * Math.sin(i * 4)) +
+                  ledge(i) +
+                  ') rotate(' +
+                  (i % 2 ? 12 : -15) +
+                  ') scale(.68)'
+                }
+                color="#c1cfeb"
+              />
+              <use
+                href="#hold"
+                transform={
+                  'translate(' +
+                  grip(i) +
+                  ') rotate(' +
+                  (i % 2 ? -14 : 18) +
                   ')'
                 }
-              >
-                <rect
-                  width={page ? 17 : 33}
-                  height="100"
-                  fill={i % 2 ? '#33495d' : '#496478'}
+                color={i % 2 ? '#ffad82' : '#b2c9f6'}
+              />
+              <use
+                href="#hold"
+                transform={
+                  'translate(' +
+                  (20 + 42 * i) +
+                  ' ' +
+                  (i % 2 ? 112 - i * 5 : 28 + i * 16) +
+                  ') rotate(' +
+                  i * 41 +
+                  ') scale(.52)'
+                }
+                color="#708090"
+              />
+            </g>
+          ))}
+          {limb(-1, true)}
+          {limb(1, true)}
+          {limb(-1, false)}
+          {limb(1, false)}
+          <g
+            transform={
+              'translate(' +
+              x +
+              ' ' +
+              y +
+              ') rotate(' +
+              (-6 + 9 * Math.sin(body * Math.PI)) +
+              ')'
+            }
+          >
+            <path
+              d="M-11 -27Q0 -34 11 -27L8 -9 12 1Q0 8 -12 1L-8 -9Z"
+              fill="#f1eee5"
+            />
+            <path d="M-12 -3H12L10 5Q0 9 -10 5Z" fill="#8296b8" />
+            <rect x="-7" y="-5" width="13" height="11" rx="3" fill="#de815d" />
+            <circle cy="-38" r="10" fill="#efba98" />
+            <circle cx="-2" cy="-39" r="10" fill="#191e29" />
+            <circle cx="-10" cy="-41" r="5" fill="#111725" />
+            <path
+              d="M-10 -42Q-22 -40 -17 -22Q-10 -24 -12 -35Z"
+              fill="#181c26"
+            />
+          </g>
+          {done && target === 4 && (
+            <g className="summit">
+              {Array.from({ length: 9 }, (_, i) => (
+                <path
+                  key={i}
+                  d="M380 5v6"
+                  transform={'rotate(' + i * 40 + ' 380 24)'}
+                  stroke="#ffcf93"
+                  strokeWidth="2"
                 />
-                {!page && <path d="M-3 0 16 -17 36 0Z" fill="#99563f" />}
-                {Array.from({ length: 8 }, (_, k) => (
-                  <rect
-                    key={k}
-                    x={4 + 8 * (k % 2)}
-                    y={6 + 11 * Math.floor(k / 2)}
-                    width="3"
-                    height="5"
-                    fill="#ffe5b2"
-                  />
-                ))}
-              </g>
-            ))
+              ))}
+            </g>
           )}
-          <path d="M0 135Q183 96 273 111T420 95V135Z" fill="#253e4c" />
         </svg>
-        <div>
-          <small>0{page + 1} / 03</small>
-          <b>{titles[page]} ↗</b>
-          {hints[page]}
-        </div>
-      </a>
-      <div className="turn">
-        <span>{zh ? '快速浏览' : 'Quick tour'}</span>
+        {labels.map((l, i) => (
+          <button
+            key={i}
+            aria-label={l}
+            aria-pressed={target === i}
+            title={l}
+            style={{
+              left: grip(i * 2 + 1)[0] / 4.2 + '%',
+              top: grip(i * 2 + 1)[1] / 1.9 + '%',
+            }}
+            onMouseEnter={() => preview(i)}
+            onMouseLeave={() => preview(null)}
+            onClick={() => aim(i)}
+          >
+            <span>{i + 1}</span>
+          </button>
+        ))}
+      </div>
+      <div className="climbBar">
+        <span>
+          {peek !== null && peek !== target
+            ? labels[peek]
+            : !done
+              ? zh
+                ? '攀爬中…'
+                : 'Climbing…'
+              : target === 4
+                ? zh
+                  ? '完攀！'
+                  : 'Top!'
+                : zh
+                  ? '点击数字岩点'
+                  : 'Tap a hold'}
+        </span>
         <button
-          aria-label={zh ? '上一张' : 'Previous'}
-          onClick={() => set((page + 2) % 3)}
+          aria-label={zh ? '上一站' : 'Previous'}
+          onClick={() => aim(target ? target - 1 : 4)}
         >
           ←
         </button>
         <button
-          aria-label={zh ? '下一张' : 'Next'}
-          onClick={() => set((page + 1) % 3)}
+          aria-label={zh ? '下一站' : 'Next'}
+          onClick={() => aim((target + 1) % 5)}
         >
           →
         </button>
+        <a href={'#' + ids[target]}>{labels[target]} ↗</a>
       </div>
     </div>
   )
 }
-
 function Lab({ trail, zh }: { trail: boolean; zh: boolean }) {
   const [v, set] = useState(trail ? 7 : 165)
   const [only, filter] = useState(false)
@@ -428,7 +573,7 @@ export default function Home() {
             ? '方向 · 南加州大学应用数据科学硕士'
             : 'M.S. in Applied Data Science · USC'}
         </p>
-        <Postcard zh={zh} />
+        <Boulder zh={zh} labels={labels} />
         <nav>
           {labels.map((label, i) => (
             <a
