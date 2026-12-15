@@ -408,3 +408,84 @@ code {
     }
   }
 }
+.sculpt {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 1.5vh 0 2vh;
+  background: radial-gradient(ellipse, #528be21c, transparent 70%);
+  cursor: crosshair;
+}
+.sculpt canvas {
+  width: 100%;
+  display: block;
+  height: clamp(100px, 18vh, 210px);
+}
+.sculpt small {
+  display: block;
+  text-align: right;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+.lab {
+  padding: 18px 20px;
+  margin: 20px 0;
+  border-radius: 12px;
+  border: 1px solid #354457;
+  background:
+    radial-gradient(#8494bc22 0.7px, transparent 0.9px) 0 0/12px 12px,
+    #11161f;
+  font-size: 13px;
+}
+.lab label,
+.hotel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.lab strong {
+  font:
+    500 20px 'Space Grotesk',
+    sans-serif;
+  color: #bdd8ff;
+}
+.lab input {
+  width: 100%;
+  margin: 0;
+  height: 30px;
+  accent-color: #a8c7fa;
+  cursor: ew-resize;
+}
+.lab code {
+  margin: 4px 0 14px;
+}
+.hotel {
+  display: grid;
+  grid-template-columns: 85px 1fr 36px;
+  transition: opacity 0.3s;
+  font-size: 12px;
+}
+.hotel span {
+  height: 5px;
+  background: linear-gradient(90deg, #47659e, #b5d8ff);
+  border-radius: 4px;
+}
+.lab small {
+  display: block;
+  margin-top: 12px;
+  font-size: 11px;
+}
+h1 {
+  background: linear-gradient(115deg, #fff 14%, #a7bede 60%, #eef4ff);
+  background-clip: text;
+  color: transparent;
+  padding-bottom: 0.06em;
+}
+@media (max-width: 480px) {
+  .lab {
+    padding: 12px;
+  }
+  .sculpt canvas {
+    height: 110px;
+  }
+}
