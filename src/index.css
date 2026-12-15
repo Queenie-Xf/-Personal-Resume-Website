@@ -214,16 +214,26 @@ h3:after {
   line-height: 2;
 }
 article {
-  padding: 26px 28px 8px;
-  border: 1px solid var(--line);
-  background: linear-gradient(125deg, #22283299, #191c2177);
-  border-radius: 18px;
-  margin-bottom: 22px;
-  transition: 0.4s;
+  scroll-margin-top: -14px;
+  margin: 0 0 58px;
 }
-article:hover {
-  transform: translateY(-3px);
-  border-color: #596c89;
+.resumeClimb {
+  float: right;
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: normal;
+  padding: 4px 0;
+}
+h3 .resumeClimb {
+  order: 2;
+}
+article:focus,
+section:focus {
+  outline: none;
+}
+article:target h4 {
+  color: #c1dbff;
 }
 h4 {
   font-size: 34px;
@@ -357,9 +367,6 @@ code {
   main {
     padding-top: 50px;
   }
-  article {
-    padding: 20px 18px 5px;
-  }
   .ask {
     bottom: 14px;
     right: 14px;
@@ -405,11 +412,7 @@ body {
   flex-wrap: wrap;
 }
 .chart {
-  background: #e5ebf3;
-  color: #273748;
-  padding: 20px 22px;
   margin: 18px 0;
-  border-radius: 9px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
@@ -418,7 +421,7 @@ body {
 }
 .chart button:hover,
 .chart p {
-  color: #813f2e;
+  color: #ffbf97;
 }
 .chart .cap button {
   text-decoration: underline;
@@ -428,24 +431,24 @@ body {
   margin-bottom: 12px;
 }
 .chart label {
-  border-top: 1px solid #c9c8c3;
+  border-top: 1px solid var(--line);
   margin-top: 12px;
   padding-top: 6px;
 }
 .chart strong {
   font-size: 25px;
-  color: #465e87;
+  color: var(--blue);
 }
 .chart input {
   width: 100%;
   margin: 0;
   height: 28px;
   cursor: ew-resize;
-  accent-color: #465e87;
-  color-scheme: light;
+  accent-color: var(--blue);
+  color-scheme: dark;
 }
 .chart code {
-  color: #374f69;
+  color: #bcd2ed;
   margin: 6px 0 0;
   display: block;
   font-size: 12px;
@@ -454,7 +457,7 @@ body {
   font:
     12px Inter,
     sans-serif;
-  fill: #34454c;
+  fill: #c1d0df;
 }
 .bar {
   display: grid;
@@ -465,7 +468,7 @@ body {
 }
 .track {
   position: relative;
-  background: #e3dfd6;
+  background: #343e4b;
 }
 .track span {
   display: block;
@@ -475,7 +478,7 @@ body {
 .track em {
   position: absolute;
   top: -12px;
-  background: #94503d;
+  background: #ffba94;
   height: 34px;
   width: 2px;
 }
@@ -491,12 +494,6 @@ body {
   font-size: 26px;
 }
 @media (max-width: 540px) {
-  article {
-    padding: 18px 12px 4px;
-  }
-  .chart {
-    padding: 14px 10px;
-  }
   .bar {
     font-size: 12px;
     grid-template-columns: 73px 1fr 32px;
