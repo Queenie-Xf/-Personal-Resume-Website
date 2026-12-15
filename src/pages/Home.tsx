@@ -13,433 +13,520 @@ import { contact, content, type Lang } from '../content'
 
 const ids = ['about', 'projects', 'experience', 'skills', 'education']
 type Point = [number, number]
-const stations: Point[] = [
-  [4, 0],
-  [2, 2],
-  [6, 4],
-  [3, 6],
-  [5, 8],
+const stops = [
+  'base',
+  'about',
+  'chatdb',
+  'trailmind',
+  'experience',
+  'skills',
+  'education',
+  'summit',
 ]
-const spot = (col: number, row: number): Point => [col * 40, -row * 40]
-const directions: Record<string, Point> = {
-  ArrowUp: [0, 1],
-  ArrowDown: [0, -1],
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-}
-function Boulder({ zh, labels }: { zh: boolean; labels: string[] }) {
-  const [position, place] = useState<Point>([4, 0])
-  const [visited, visit] = useState([0])
-  const goal = useRef<Point>([4, 0])
-  const pos = useRef<Point>([4, 0])
-  const held = useRef<Point | null>(null)
-  const [mini, minimize] = useState(false)
-  const field = useRef<HTMLDivElement>(null)
-  const frame = useRef(0)
-  const last = useRef(0)
-  const links = ['about', 'chatdb', 'trailmind', 'experience', 'education']
-  const names = [labels[0], 'ChatDB', 'TrailMind', labels[2], labels[4]]
-  function move(dx: number, dy: number) {
-    const [a, b] = pos.current
-    go(Math.round(a) + dx, Math.round(b) + dy)
+const centers = [212, 318, 178, 294, 174, 300, 204, 267]
+const stepCount = 5
+const levels = (stops.length - 1) * stepCount
+const heightAt = (i: number) => 620 - 34 * i
+const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1])
+// Each row offers two possible stances. Named waypoints must be visited.
+const rows = Array.from({ length: levels + 1 }, (_, i) => {
+  const k = Math.floor(i / stepCount),
+    u = (i % stepCount) / stepCount
+  const x = centers[k] + ((centers[k + 1] ?? centers[k]) - centers[k]) * u
+  return (u ? [x - 14 + 6 * Math.sin(i), x + 14 + 6 * Math.cos(i)] : [x]).map(
+    (v) => [v, heightAt(i)] as Point,
+  )
+})
+function plan(start: number, finish: number) {
+  const end = rows[finish][0],
+    first = rows[start][0]
+  const open = [first],
+    cost = new Map([[first, 0]]),
+    parent = new Map<Point, Point>()
+  function score(p: Point) {
+    return cost.get(p)! + distance(p, end)
   }
-  function go(a: number, b: number) {
-    goal.current = [Math.max(0, Math.min(8, a)), Math.max(0, Math.min(8, b))]
-    if (frame.current) return
-    last.current = performance.now()
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-    function tick(time: number) {
-      const p: Point = [...pos.current]
-      const axis =
-        p[0] % 1 ? 0 : p[1] % 1 ? 1 : p[1] !== goal.current[1] ? 1 : 0
-      const diff = goal.current[axis] - p[axis]
-      const step = reduced ? 1 : Math.min(time - last.current, 50) / 310
-      last.current = time
-      const edge = diff > 0 ? Math.floor(p[axis]) + 1 : Math.ceil(p[axis]) - 1
-      p[axis] =
-        Math.abs(edge - p[axis]) <= step && diff
-          ? edge
-          : p[axis] + Math.sign(diff) * Math.min(step, Math.abs(diff))
-      pos.current = p
-      place(p)
-      if (Number.isInteger(p[0]) && Number.isInteger(p[1])) {
-        const i = stations.findIndex(([u, v]) => u === p[0] && v === p[1])
-        if (i >= 0) {
-          visit((old) => (old.includes(i) ? old : [...old, i]))
-          if (p[0] === goal.current[0] && p[1] === goal.current[1]) {
-            held.current = null
-            drag.current = null
-            const destination = document.getElementById(links[i])
-            if (destination) {
-              if (matchMedia('(max-width:850px),(max-height:650px)').matches)
-                minimize(true)
-              field.current?.focus({ preventScroll: true })
-              history.replaceState(null, '', '#' + links[i])
-              destination.scrollIntoView({
-                block: 'start',
-                behavior: reduced ? 'instant' : 'smooth',
-              })
-            }
-          }
-        }
-        if (held.current) {
-          const [dx, dy] = held.current
-          move(dx, dy)
-        }
+  while (open.length) {
+    open.sort((a, b) => score(a) - score(b))
+    const p = open.shift()!
+    if (p === end) {
+      const result = [p]
+      while (parent.has(result[0])) result.unshift(parent.get(result[0])!)
+      return result
+    }
+    const row = (620 - p[1]) / 34 + 1
+    for (const q of rows[row]) {
+      const reach = distance(p, q)
+      if (reach > 58) continue
+      const next = cost.get(p)! + reach + Math.max(0, reach - 43) * 2
+      if (next < (cost.get(q) ?? Infinity)) {
+        cost.set(q, next)
+        parent.set(q, p)
+        if (!open.includes(q)) open.push(q)
       }
-      frame.current =
-        p[0] === goal.current[0] && p[1] === goal.current[1]
-          ? 0
-          : requestAnimationFrame(tick)
     }
-    frame.current = requestAnimationFrame(tick)
   }
-  useEffect(() => {
-    const stop = () => {
-      held.current = null
-    }
-    window.addEventListener('blur', stop)
-    return () => {
-      cancelAnimationFrame(frame.current)
-      window.removeEventListener('blur', stop)
-    }
-  }, [])
-  const [cx, cy] = position
-  const horizontal = !!(cx % 1)
-  const n = Math.floor(horizontal ? cx : cy),
-    f = (horizontal ? cx : cy) - n
-  const ease = (v: number) => {
-    const u = Math.max(0, Math.min(1, v))
-    return u * u * (3 - 2 * u)
-  }
-  const body = n + ease(f)
-  const x = 40 * (horizontal ? body : cx),
-    y = -40 * (horizontal ? cy : body)
-  const camX = Math.max(-56, Math.min(16, x - 180)),
-    camY = y - 158
-  const here = stations.findIndex(([a, b]) => a === cx && b === cy)
-  const next = stations.findIndex((_, i) => !visited.includes(i))
-  const drag = useRef<[number, number, number, number] | null>(null)
-  function limb(side: number, leg: boolean) {
-    const t = ease(
-      (f - (leg ? (side > 0 ? 0.26 : 0.53) : side > 0 ? 0 : 0.32)) / 0.47,
-    )
-    const endX =
-      (horizontal ? (n + t) * 40 : x) +
-      side * 20 +
-      (horizontal ? 0 : side * 7 * Math.sin(t * Math.PI))
-    const endY =
-      (horizontal ? y : -(n + t) * 40) +
-      (leg ? 40 : -40) -
-      Math.sin(t * Math.PI) * 6
-    const sx = x + side * 8,
-      sy = y - (leg ? 0 : 26)
-    const dx = endX - sx,
-      dy = endY - sy,
-      d = Math.max(1, Math.hypot(dx, dy))
-    const bend =
-      Math.sqrt(Math.max(0, (leg ? 26 : 23) ** 2 - (d * d) / 4)) *
+  throw Error('No reachable stance')
+}
+const path = plan(0, levels)
+const approach: Point = [180, 654]
+const smooth = (t: number) => {
+  const a = Math.max(0, Math.min(1, t))
+  return a * a * (3 - 2 * a)
+}
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+function grasp(row: number, side: number, foot: boolean): Point {
+  const [x, y] = row < 0 ? approach : path[row]
+  return [
+    x +
       side *
-      (leg ? -1 : 1)
-    const mx = (sx + endX) / 2 - (dy / d) * bend,
-      my = (sy + endY) / 2 + (dx / d) * bend
+        (foot ? 36 + 10 * Math.sin(row * 1.3) : 32 + 9 * Math.cos(row * 1.6)),
+    y + (foot ? 62 : -78) + side * 12 * Math.cos(row * 1.25),
+  ]
+}
+function Figure({ p }: { p: number }) {
+  const k = Math.min(levels - 1, Math.floor(p)),
+    f = p - k
+  const [ax, ay] = k < 0 ? approach : path[k],
+    [bx, by] = path[k + 1]
+  const x = mix(ax, bx, smooth(f)),
+    y = mix(ay, by, smooth(f)) + 4 * Math.sin(f * Math.PI * 2)
+  const lean = 6 * Math.cos(p * 1.3)
+  function limb(side: number, foot: boolean) {
+    const lead = side > 0 === bx > ax
+    const t = smooth(
+      (f - (foot ? (lead ? 0.2 : 0.53) : lead ? 0 : 0.34)) / 0.45,
+    )
+    const a = grasp(k, side, foot),
+      b = grasp(k + 1, side, foot)
+    const ex = mix(a[0], b[0], t) + side * 9 * Math.sin(t * Math.PI),
+      ey = mix(a[1], b[1], t) - 10 * Math.sin(t * Math.PI)
+    const sx = x + side * (foot ? 11 : 17) + (foot ? 0 : lean),
+      sy = y - (foot ? 0 : 48)
+    const dx = ex - sx,
+      dy = ey - sy,
+      d = Math.max(1, Math.hypot(dx, dy))
+    const curve =
+      Math.sqrt(Math.max(0, (foot ? 48 : 39) ** 2 - (d * d) / 4)) *
+      side *
+      (foot ? -1 : 1)
+    const jx = (sx + ex) / 2 - (dy / d) * curve,
+      jy = (sy + ey) / 2 + (dx / d) * curve
+    const line =
+      'M' + sx + ' ' + sy + ' L' + jx + ' ' + jy + ' ' + ex + ' ' + ey
     return (
-      <g strokeLinecap="round" strokeLinejoin="round">
+      <g
+        key={side + String(foot)}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      >
         <path
-          d={
-            'M' + sx + ' ' + sy + 'L' + mx + ' ' + my + 'L' + endX + ' ' + endY
-          }
-          stroke={leg ? '#8296b8' : '#edbf9f'}
-          strokeWidth={leg ? 10 : 6}
-          fill="none"
+          d={line}
+          stroke={foot ? '#253448' : '#bf846c'}
+          strokeWidth={foot ? 19 : 11}
         />
-        {leg ? (
-          <path
-            d={'M' + endX + ' ' + endY + 'l' + side * 6 + ' 0'}
-            stroke="#182031"
-            strokeWidth="7"
-          />
+        <path
+          d={line}
+          stroke={foot ? '#637fa3' : '#f1bd9b'}
+          strokeWidth={foot ? 15 : 8}
+          transform="translate(-1 -1)"
+        />
+        <path
+          d={'M' + sx + ' ' + sy + 'L' + jx + ' ' + jy}
+          stroke={foot ? '#7895b7' : '#fed1ae'}
+          strokeWidth={foot ? 18 : 10}
+        />
+        {foot ? (
+          <g
+            transform={
+              'translate(' + ex + ' ' + ey + ') rotate(' + side * 12 + ')'
+            }
+          >
+            <path
+              d={'M0 -5L' + side * 12 + ' 1'}
+              stroke="#121c2a"
+              strokeWidth="12"
+            />
+            <path
+              d={'M0 0L' + side * 13 + ' 4'}
+              stroke="#dd9862"
+              strokeWidth="3"
+            />
+          </g>
         ) : (
-          <circle cx={endX} cy={endY} r="4" fill="#ffd2ae" />
+          <ellipse cx={ex} cy={ey - 2} rx="6" ry="8" fill="url(#skin)" />
         )}
       </g>
     )
   }
   return (
-    <div className={mini ? 'boulder mini' : 'boulder'} id="climb">
-      <div className="routeHead">
-        <b>{zh ? '攀岩探索' : 'Climb to explore'}</b>
-        <span>{visited.length} / 5</span>
-        <button
-          onClick={() => {
-            held.current = null
-            cancelAnimationFrame(frame.current)
-            frame.current = 0
-            pos.current = [4, 0]
-            place([4, 0])
-            visit([0])
-          }}
-        >
-          {zh ? '重新开始' : 'Reset'} ↻
-        </button>
-        <button
-          className="fold"
-          aria-expanded={!mini}
-          onClick={() => minimize(!mini)}
-        >
-          {mini ? (zh ? '展开' : 'Expand') : zh ? '收起' : 'Hide'}
-        </button>
-      </div>
-      <div
-        ref={field}
-        className="field"
-        tabIndex={0}
-        role="group"
-        aria-label={zh ? '攀岩墙，方向键移动' : 'Climbing wall, use arrow keys'}
-        onKeyDown={(e) => {
-          const d =
-            directions[e.key] ||
-            directions[
-              (
-                {
-                  w: 'ArrowUp',
-                  a: 'ArrowLeft',
-                  s: 'ArrowDown',
-                  d: 'ArrowRight',
-                } as Record<string, string>
-              )[e.key.toLowerCase()]
-            ]
-          if (d) {
-            e.preventDefault()
-            if (!e.repeat) {
-              held.current = d
-              move(...d)
-            }
-          }
-        }}
-        onKeyUp={() => (held.current = null)}
-        onBlur={() => (held.current = null)}
-        onPointerDown={(e) => {
-          e.currentTarget.focus({ preventScroll: true })
-          e.currentTarget.setPointerCapture(e.pointerId)
-          drag.current = [e.clientX, e.clientY, cx, cy]
-        }}
-        onPointerMove={(e) => {
-          if (!drag.current) return
-          const [a, b] = drag.current
-          if (Math.hypot(e.clientX - a, e.clientY - b) < 8) return
-          const scale = 360 / e.currentTarget.clientWidth
-          go(
-            Math.round(drag.current[2] + ((e.clientX - a) * scale) / 40),
-            Math.round(drag.current[3] - ((e.clientY - b) * scale) / 40),
-          )
-        }}
-        onPointerCancel={() => (drag.current = null)}
-        onPointerUp={(e) => {
-          if (!drag.current) return
-          if (
-            Math.hypot(
-              e.clientX - drag.current[0],
-              e.clientY - drag.current[1],
-            ) >= 8
-          ) {
-            drag.current = null
-            return
-          }
-          const r = e.currentTarget.getBoundingClientRect()
-          const a = camX + ((e.clientX - r.left) * 360) / r.width,
-            b = camY + ((e.clientY - r.top) * 360) / r.width
-          drag.current = null
-          const idx = stations.findIndex(
-            ([u, v]) =>
-              Math.abs(u * 40 - a) < 44 && Math.abs(-40 * v - 65 - b) < 16,
-          )
-          if (idx >= 0) go(...stations[idx])
-          else go(Math.round(a / 40), Math.round(-(b + 20) / 40))
-        }}
-      >
-        <svg
-          viewBox={[camX, camY, 360, 236].join(' ')}
-          width="100%"
-          aria-hidden="true"
-        >
-          <defs>
-            <pattern
-              id="bolts"
-              width="21"
-              height="21"
-              patternUnits="userSpaceOnUse"
-            >
-              <circle cx="9" cy="9" r="1.2" fill="#101622" opacity=".5" />
-            </pattern>
-            <linearGradient id="stone" x2="1" y2="1">
-              <stop stopColor="#435164" />
-              <stop offset="1" stopColor="#27313f" />
-            </linearGradient>
-            <g id="hold">
-              <path
-                d="M-13 1Q-12 -6 2 -7Q14 -7 13 0L6 8L-7 7Z"
-                fill="currentColor"
-              />
-              <path
-                d="M-12 1L6 1 13 -1 6 8 -7 7Z"
-                fill="#18293e"
-                opacity=".36"
-              />
-              <circle r="1.5" fill="#28303e" />
-            </g>
-          </defs>
-          <rect x="-100" y="-540" width="540" height="680" fill="url(#stone)" />
-          {Array.from({ length: 6 }, (_, i) => (
-            <g key={i} transform={'translate(0 ' + (90 - i * 122) + ')'}>
-              <path
-                d="M-90 0L120 -122 400 -48 240 0Z"
-                fill="#b9cfe9"
-                opacity=".08"
-              />
-              <path d="M-90 0L120 -122 42 -32Z" fill="#152438" opacity=".35" />
-              <path
-                d="M215 -100L400 -48 265 -29Z"
-                fill="#abbfd7"
-                opacity=".12"
-              />
-            </g>
-          ))}
-          <rect x="-100" y="-540" width="540" height="680" fill="url(#bolts)" />
-          <path d="M-90 70H450V130H-90Z" fill="#182534" />
-          <path d="M-90 70H450" stroke="#8596ae" strokeWidth="4" />
-          <polyline
-            points={stations.map(([a, b]) => spot(a, b).join(',')).join(' ')}
-            stroke="#ffcca5"
-            strokeDasharray="3 6"
-            strokeWidth="1.6"
-            fill="none"
-            opacity=".7"
+    <g className="figure" data-step={p.toFixed(2)}>
+      {limb(-1, true)}
+      {limb(1, true)}
+      {limb(1, false)}
+      {limb(-1, false)}
+      <g transform={'translate(' + x + ' ' + y + ') rotate(' + lean + ')'}>
+        <path d="M-16 -9 Q-26 12 0 14Q25 11 16 -9" fill="url(#pants)" />
+        <g className="breath">
+          <path
+            d="M-19 -48Q0 -64 19 -48L13 -23 17 -8Q0 -2 -17 -8L-12 -25Z"
+            fill="url(#skin)"
           />
-          {Array.from({ length: 110 }, (_, i) => {
-            const a = i % 10,
-              b = Math.floor(i / 10) - 1
-            return (
-              <use
-                key={i}
-                href="#hold"
-                transform={
-                  'translate(' +
-                  (a * 40 - 20) +
-                  ' ' +
-                  -40 * b +
-                  ') rotate(' +
-                  (((i * 73) % 65) - 32) +
-                  ') scale(' +
-                  (i % 3 === 0 ? 0.68 : 0.84) +
-                  ')'
-                }
-                color={
-                  ['#b8caec', '#93c6bc', '#e2a68e', '#a9aaca'][
-                    (a * 5 + b * 3 + 4) % 4
-                  ]
-                }
+          <path
+            d="M-15 -52L-8 -55Q0 -38 9 -55L16 -51Q6 -32 15 -26L17 -13Q0 -6 -17 -13L-14 -27Q-6 -33 -15 -52Z"
+            fill="url(#vest)"
+          />
+          <path
+            d="M-10 -30L0 -40 11 -30M0 -39V-15"
+            stroke="#9dabb8"
+            fill="none"
+            opacity=".65"
+          />
+          <g className="look">
+            <circle cy="-68" r="16" fill="url(#skin)" />
+            <path
+              d="M-15 -59Q-25 -89 1 -88Q23 -87 15 -62Q6 -50 -15 -59"
+              fill="url(#hair)"
+            />
+            <g className="tail">
+              <path
+                d="M-9 -75Q-36 -81 -32 -52T-46 -26Q-20 -26 -21 -51T-9 -69"
+                fill="url(#hair)"
               />
-            )
-          })}
-          {stations.map(([a, b], i) => (
-            <g
-              key={i}
-              transform={'translate(' + a * 40 + ' ' + (-b * 40 - 65) + ')'}
-            >
-              <rect
-                x="-43"
-                y="-11"
-                width="86"
-                height="22"
-                rx="11"
-                fill={visited.includes(i) ? '#c5f0df' : '#ffccaa'}
-              />
-              <text
-                fill="#192635"
-                textAnchor="middle"
-                y="4"
-                fontSize="11"
-                fontWeight="600"
-              >
-                {visited.includes(i) ? '✓ ' : i + 1 + ' '}
-                {names[i]}
-              </text>
+              <circle cx="-14" cy="-73" r="4" fill="#ee9a6e" />
             </g>
-          ))}
-          {limb(-1, true)}
-          {limb(1, true)}
-          {limb(-1, false)}
-          {limb(1, false)}
-          <g
-            transform={
-              'translate(' +
-              x +
-              ' ' +
-              y +
-              ') rotate(' +
-              (-6 + 9 * Math.sin(body * Math.PI)) +
-              ')'
-            }
-          >
-            <path
-              d="M-11 -27Q0 -34 11 -27L8 -9 12 1Q0 8 -12 1L-8 -9Z"
-              fill="#f1eee5"
-            />
-            <path d="M-12 -3H12L10 5Q0 9 -10 5Z" fill="#8296b8" />
-            <rect x="-7" y="-5" width="13" height="11" rx="3" fill="#de815d" />
-            <circle cy="-38" r="10" fill="#efba98" />
-            <circle cx="-2" cy="-39" r="10" fill="#191e29" />
-            <circle cx="-10" cy="-41" r="5" fill="#111725" />
-            <path
-              d="M-10 -42Q-22 -40 -17 -22Q-10 -24 -12 -35Z"
-              fill="#181c26"
-            />
           </g>
-        </svg>
-      </div>
-      <div className="routeFoot">
-        <span aria-live="polite">
-          {here >= 0 ? (
-            <a href={'#' + links[here]}>{names[here]} ↗</a>
-          ) : zh ? (
-            '攀爬中'
-          ) : (
-            'Traversing'
-          )}
-        </span>
-        {next >= 0 ? (
-          <button onClick={() => go(...stations[next])}>
-            {zh ? '攀向 ' : 'Climb to '}
-            {names[next]} →
-          </button>
-        ) : (
-          <strong>{zh ? '完攀！' : 'Route complete!'}</strong>
-        )}
-      </div>
-      <div className="pad">
-        {Object.entries(directions).map(([key, d], i) => (
-          <button
-            key={key}
-            aria-label={key}
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId)
-              held.current = d
-              move(...d)
-            }}
-            onLostPointerCapture={() => (held.current = null)}
-            onClick={(e) => {
-              if (!e.detail) move(...d)
-            }}
-          >
-            {['↑', '↓', '←', '→'][i]}
-          </button>
-        ))}
-        <span>{zh ? '拖动小人 · 长按方向键' : 'Drag · Hold arrows'}</span>
-      </div>
-    </div>
+        </g>
+        <path
+          d="M-19 -6Q0 -1 19 -6"
+          stroke="#25354c"
+          strokeWidth="6"
+          fill="none"
+        />
+        <path d="M-11 -5L-8 11Q0 16 9 11L11 -5Z" fill="url(#chalk)" />
+        <ellipse cy="-5" rx="11" ry="3.5" fill="#ffe4be" />
+      </g>
+    </g>
   )
 }
+function Ascent({ zh }: { zh: boolean }) {
+  const [p, set] = useState(-1)
+  const [assist, toggle] = useState(true)
+  const names = zh
+    ? [
+        '起点',
+        '关于我',
+        'ChatDB',
+        'TrailMind',
+        '工作经历',
+        '专业技能',
+        '教育背景',
+        '联系我',
+      ]
+    : [
+        'Base',
+        'About',
+        'ChatDB',
+        'TrailMind',
+        'Experience',
+        'Skills',
+        'Education',
+        'Contact',
+      ]
+  useEffect(() => {
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+    let current = -1,
+      goal = 0,
+      frame = 0,
+      then = performance.now()
+    function animate(now: number) {
+      const dt = Math.max(1, Math.min(50, now - then))
+      then = now
+      const diff = goal - current
+      current =
+        reduced.matches || Math.abs(diff) < 0.003
+          ? goal
+          : current < 0 && goal === 0
+            ? Math.min(0, current + dt / 1100)
+            : current + diff * (1 - Math.exp(-dt / 105))
+      set(current)
+      frame = current === goal ? 0 : requestAnimationFrame(animate)
+    }
+    function sync() {
+      const max = document.documentElement.scrollHeight - innerHeight
+      const offsets = stops.map((s, i) =>
+        i === 0
+          ? 0
+          : i === stops.length - 1
+            ? max
+            : Math.min(
+                max - 1,
+                document.getElementById(s)!.getBoundingClientRect().top +
+                  scrollY -
+                  76,
+              ),
+      )
+      let i = 0
+      while (i < offsets.length - 2 && scrollY >= offsets[i + 1]) i++
+      const fraction =
+        (scrollY - offsets[i]) / Math.max(1, offsets[i + 1] - offsets[i])
+      goal = (i + Math.max(0, Math.min(1, fraction))) * stepCount
+      if (!frame) {
+        then = performance.now()
+        frame = requestAnimationFrame(animate)
+      }
+    }
+    function key(e: KeyboardEvent) {
+      if (
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        document.querySelector('dialog[open]') ||
+        (e.target as Element).closest(
+          'input,button,textarea,select,[contenteditable]',
+        )
+      )
+        return
+      const dir = ['w', 'd', 'ArrowRight'].includes(e.key)
+        ? 1
+        : ['s', 'a', 'ArrowLeft'].includes(e.key)
+          ? -1
+          : 0
+      if (!dir) return
+      e.preventDefault()
+      window.scrollBy({
+        top: dir * (e.repeat ? 32 : 150),
+        behavior: e.repeat ? 'instant' : 'auto',
+      })
+    }
+    const ro = new ResizeObserver(sync)
+    ro.observe(document.querySelector('main')!)
+    sync()
+    window.addEventListener('scroll', sync, { passive: true })
+    window.addEventListener('resize', sync)
+    window.addEventListener('keydown', key)
+    return () => {
+      ro.disconnect()
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', sync)
+      window.removeEventListener('resize', sync)
+      window.removeEventListener('keydown', key)
+    }
+  }, [])
+  const camera = heightAt(p) - 490 + (200 * p) / levels
+  const index = Math.max(0, Math.round(p / stepCount))
+  return (
+    <aside
+      className={p < 1 ? 'ascent baseScene' : 'ascent'}
+      aria-label={zh ? '攀岩路线' : 'Climbing route'}
+    >
+      <svg
+        className="mount"
+        viewBox={'0 ' + camera + ' 500 800'}
+        preserveAspectRatio="xMidYMid meet"
+      >
+        <defs>
+          {Object.entries({
+            pants: ['#a1bfdb', '#425570'],
+            vest: ['#ffffff', '#a1b5c7'],
+            skin: ['#ffdbb7', '#c78b71'],
+            chalk: ['#ffbc8d', '#b55233'],
+            hair: ['#64728a', '#101824'],
+            slate: ['#445366', '#18202a'],
+            blue: ['#b7d2f0', '#506c90'],
+            peach: ['#ffca9f', '#cf704b'],
+            mint: ['#b0ddd3', '#467674'],
+          }).map(([id, colors]) => (
+            <linearGradient key={id} id={id} x2=".7" y2="1">
+              <stop stopColor={colors[0]} />
+              <stop offset="1" stopColor={colors[1]} />
+            </linearGradient>
+          ))}
+          <g id="rock">
+            <path
+              d="M-18 3Q-15 -8 -7 -9L6 -11Q18 -10 19 0L10 10 -10 9Z"
+              fill="#0b111b"
+              transform="translate(3 6)"
+              opacity=".57"
+            />
+            <path d="M-18 3Q-15 -8 -7 -9L6 -11Q18 -10 19 0L10 10 -10 9Z" />
+            <path
+              d="M-18 3L7 1 18 -2 10 10 -10 9Z"
+              fill="#122335"
+              opacity=".35"
+            />
+            <path
+              d="M-14 -3L-6 -8 7 -10"
+              stroke="white"
+              opacity=".48"
+              fill="none"
+              strokeWidth="2"
+            />
+            <circle r="2" fill="#182638" />
+          </g>
+          <pattern
+            id="pins"
+            width="42"
+            height="42"
+            patternUnits="userSpaceOnUse"
+          >
+            <circle r="1.4" cx="10" cy="10" fill="#b0c1da" opacity=".16" />
+          </pattern>
+        </defs>
+        <rect x="-100" y="-1200" width="780" height="2400" fill="url(#pins)" />
+        {Array.from({ length: 9 }, (_, i) => (
+          <g
+            key={i}
+            transform={'translate(0 ' + (925 - 265 * i) + ')'}
+            opacity=".58"
+          >
+            <path
+              d="M-100 0L125 -214 510 -265 285 -64Z"
+              fill="url(#slate)"
+              opacity=".65"
+            />
+            <path d="M285 -64 510 -265 570 50Z" fill="#475567" opacity=".38" />
+            <path d="M-85 -265 125 -214 6 -46Z" fill="#48596a" opacity=".32" />
+            <path
+              d="M-80 10L125 -214 510 -265"
+              fill="none"
+              stroke="#667384"
+              opacity=".22"
+            />
+          </g>
+        ))}
+        {assist && (
+          <polyline
+            points={path.map((v) => v.join(',')).join(' ')}
+            stroke="#efbc92"
+            opacity=".68"
+            strokeWidth="1.6"
+            strokeDasharray="4 7"
+            fill="none"
+            className="trace"
+          />
+        )}
+        {path.map(
+          ([, y], i) =>
+            Math.abs(y - camera - 400) < 600 && (
+              <g key={i}>
+                <use
+                  href="#rock"
+                  fill="url(#blue)"
+                  transform={
+                    'translate(' +
+                    (i % 2 ? 72 : 440) +
+                    ' ' +
+                    (y + 7) +
+                    ') rotate(' +
+                    i * 53 +
+                    ') scale(.6)'
+                  }
+                  opacity=".45"
+                />
+                {[-1, 1].map((side) =>
+                  [false, true].map((foot) => {
+                    const [a, b] = grasp(i, side, foot)
+                    const near = Math.abs(i - p) < 1.1
+                    if (!near && (foot || side !== (i % 2 ? 1 : -1)))
+                      return null
+                    return (
+                      <use
+                        key={side + String(foot)}
+                        href="#rock"
+                        fill={'url(#' + (foot ? 'mint' : 'blue') + ')'}
+                        transform={
+                          'translate(' +
+                          a +
+                          ' ' +
+                          b +
+                          ') rotate(' +
+                          (((i * 23) % 60) - 30) +
+                          ') scale(' +
+                          (near ? 0.86 : 0.56) +
+                          ')'
+                        }
+                        opacity={near ? 1 : 0.48}
+                      />
+                    )
+                  }),
+                )}
+              </g>
+            ),
+        )}
+        {stops.map((id, i) => {
+          const left = centers[i] > 250
+          const x = left ? 110 : 398,
+            y = heightAt(i * stepCount) - 52
+          const visible = y - camera > 20 && y - camera < 770
+          return (
+            visible && (
+              <a
+                href={'#' + id}
+                key={id}
+                aria-label={names[i]}
+                className="station"
+                style={{ transform: 'translate(' + x + 'px,' + y + 'px)' }}
+              >
+                <rect
+                  x="-95"
+                  y="-37"
+                  width="190"
+                  height="72"
+                  fill="transparent"
+                />
+                <path
+                  d={'M0 0L' + (centers[i] - x) + ' 52'}
+                  stroke="#cedaea"
+                  opacity=".33"
+                  strokeDasharray="3 5"
+                />
+                <use
+                  href="#rock"
+                  fill="url(#peach)"
+                  transform={'rotate(' + (left ? 16 : -16) + ') scale(1.32)'}
+                />
+                <text
+                  textAnchor="middle"
+                  y="-25"
+                  fill={index === i ? '#ffdabc' : '#e1eaf5'}
+                  fontWeight="500"
+                  fontSize="17"
+                >
+                  {names[i]} ↗
+                </text>
+              </a>
+            )
+          )
+        })}
+        {p < 0 &&
+          [-1, 1].map((side) =>
+            [true, false].map((foot) => (
+              <use
+                key={side + String(foot)}
+                href="#rock"
+                fill="url(#blue)"
+                transform={
+                  'translate(' + grasp(-1, side, foot) + ') scale(.84)'
+                }
+              />
+            )),
+          )}
+        <Figure p={p} />
+      </svg>
+      <div className="status">
+        <button aria-pressed={assist} onClick={() => toggle(!assist)}>
+          A* {zh ? '引导线' : 'Path'} {assist ? 'ON' : 'OFF'}
+        </button>
+        <a href={'#' + stops[(index + 1) % stops.length]}>
+          {names[(index + 1) % names.length]} {index === 7 ? '↑' : '↓'}
+        </a>
+      </div>
+    </aside>
+  )
+}
+
 function Lab({ trail, zh }: { trail: boolean; zh: boolean }) {
   const [v, set] = useState(trail ? 7 : 165)
   const [only, filter] = useState(false)
@@ -728,10 +815,11 @@ export default function Home() {
         e.currentTarget.style.setProperty('--y', e.clientY + 'px')
       }}
     >
-      <header>
+      <Ascent zh={zh} />
+      <header id="base">
         <div className="row">
           <small>
-            <i /> PORTFOLIO　/　XF
+            <i /> XIANG FANG　/　PORTFOLIO
           </small>
           <button className="lang" onClick={() => language(zh ? 'en' : 'zh')}>
             {zh ? 'EN ↗' : '中文 ↗'}
@@ -746,7 +834,9 @@ export default function Home() {
             ? '方向 · 南加州大学应用数据科学硕士'
             : 'M.S. in Applied Data Science · USC'}
         </p>
-        <Boulder zh={zh} labels={labels} />
+        <a className="begin" href="#about">
+          {zh ? '向下滚动，开始攀爬' : 'Scroll to climb'} ↓
+        </a>
         <nav>
           {labels.map((label, i) => (
             <a
@@ -886,7 +976,8 @@ export default function Home() {
               ))}
           </section>
         ))}
-        <footer>
+        <footer id="summit">
+          <h2>{zh ? '保持联系' : 'Get in touch'}</h2>
           <a href={'mailto:' + contact.email}>{contact.email} ↗</a>
           <button aria-label="Beyond work" onClick={() => open('secret')}>
             <Mountain size={18} />
