@@ -30,6 +30,7 @@ const heightAt = (i: number) => 620 - 34 * i
 const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1])
 // Each row offers two possible stances. Named waypoints must be visited.
 const rows = Array.from({ length: levels + 1 }, (_, i) => {
+  if (i === 29) return [[246, heightAt(29)] as Point]
   if (i >= 6 && i <= 10) return [[i === 6 ? 275 : 232, heightAt(i)] as Point]
   const k = Math.floor(i / stepCount),
     u = (i % stepCount) / stepCount
@@ -80,9 +81,11 @@ function grasp(row: number, side: number, foot: boolean): Point {
   if (row === 5 && foot) return side > 0 ? [381, 461] : [273, 514]
   if (row === 7) return [232 + side * (foot ? 30 : 33), foot ? 425 : 315]
   if (row === 10) return [232 + side * (foot ? 39 : 15), foot ? 345 : 185]
-  if (row === 20 && !foot && side === 1) return [243, heightAt(row) - 47]
-  if (row === 20 && foot) return [174 + side * 85, heightAt(row) + 50]
-  if (row === 30 && foot && side === 1) return [258, heightAt(row) - 3]
+  if (row === 15 && foot && side < 0) return [275, 183]
+  if (row === 20 && !foot && side === 1) return [209, -104]
+  if (row === 20 && foot) return side < 0 ? [108, -80] : [207, 7]
+  if (row === 29) return [278 + side * (foot ? 33 : 27), foot ? -344 : -452]
+  if (row === 30 && foot && side === 1) return [247, heightAt(row) + 56]
 
   if (
     row >= 0 &&
@@ -109,15 +112,25 @@ const poseNames = [
   'Drop knee',
   'Double dyno',
   'Back flag',
-  'Stemming',
+  'Heel hook',
   'One-arm turn',
-  'High step',
+  'Double paddle',
   'Top out',
+]
+const setup: Record<number, Point> = {
+  1: [357, 418],
+  3: [334, 76],
+  4: [149, -95],
+}
+const paddles: Point[] = [
+  [270, -478],
+  [214, -515],
 ]
 function Figure({ p, replay }: { p: number; replay: number }) {
   const station = Math.round(p / stepCount)
   const settled = Math.abs(station * stepCount - p) < 0.035
   const [elapsed, clock] = useState(0)
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   useEffect(() => {
     if (!settled || matchMedia('(prefers-reduced-motion: reduce)').matches)
       return
@@ -136,22 +149,37 @@ function Figure({ p, replay }: { p: number; replay: number }) {
     id = requestAnimationFrame(update)
     return () => cancelAnimationFrame(id)
   }, [settled, station, replay])
-  const beat = settled ? elapsed : 0
+  const beat = reduced
+    ? 3.4
+    : settled
+      ? elapsed
+      : p > station * stepCount
+        ? 3.5
+        : 0
   const phase = beat % 7
   const envelope = (t: number, a: number, b: number, c: number, d: number) =>
     smooth((t - a) / (b - a)) * (1 - smooth((t - c) / (d - c)))
-  const home = station === 0 ? 1 - smooth(Math.abs(p)) : 0
+  const home = 1 - smooth(p / 0.95)
   const shake = home * envelope(phase, 0.4, 1.1, 2.3, 3)
   const clap = home * envelope(phase, 2.85, 3.6, 4.55, 5.2)
   const powder = phase - 4.05
   const breathe = home * Math.sin((phase * Math.PI * 4) / 7)
   const dir = direction(station)
   const weight = 1 - smooth(Math.abs(p - station * stepCount) / 1.15)
-  const pulse = envelope(beat, 0, 0.52, 1.05, 1.75)
-  const action = weight * (0.58 + 0.42 * pulse)
-  const flag = station === 3 ? weight * (0.85 + 0.15 * pulse) : 0
-  const balance = station === 4 ? action : 0
-  const turn = station === 1 ? weight * (0.25 + 0.75 * smooth(beat / 0.85)) : 0
+  const ready = home * envelope(phase, 0, 0.28, 1.75, 2.2)
+  const bounce = ready * (0.5 - 0.5 * Math.cos(phase * 8))
+  const foldIn = smooth((beat - 0.23) / 0.82)
+  const turn = station === 1 ? weight * foldIn : 0
+  const flag = station === 3 ? weight * smooth((beat - 0.14) / 0.93) : 0
+  const hook = station === 4 ? weight * smooth((beat - 0.1) / 0.85) : 0
+  const pull = station === 4 ? weight * smooth((beat - 0.99) / 0.63) : 0
+  const finish = smooth((beat - (station === 4 ? 1.64 : 1.12)) / 0.64)
+  // Pair of brief, successive redirects before the far catch.
+  const paddle = station === 6 && p >= 29 && p <= 30.035
+  const u = paddle ? beat : 0
+  const loadP = envelope(u, 0.05, 0.45, 0.5, 0.82)
+  const flyP = envelope(u, 0.62, 0.82, 1.73, 2.34)
+  const shift = 1 - smooth((u - 0.5) / 1.4)
   // The gripping hand stays in world space. Project shoulders and hips
   // separately around a vertical axis; the pelvis follows the shoulders.
   const lock = station === 5 ? weight * envelope(beat, 0, 0.62, 2.58, 3.28) : 0
@@ -160,7 +188,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
   const front = Math.cos(yaw) < 0
   const depth = Math.sin(yaw)
   const anchor = waypoint(station)
-  const high = station === 6 ? action : 0
+
   // Start holds, leg drive, ballistic flight, matched catch and foot recovery.
   const jumping = p >= 7 && p <= 10
   const jump = (p - 7) / 3
@@ -179,33 +207,43 @@ function Figure({ p, replay }: { p: number; replay: number }) {
     f = p - k
   const [ax, ay] = k < 0 ? approach : path[k],
     [bx, by] = path[k + 1]
-  const x = jumping
-    ? 232 + kick * 19
-    : mix(
-        mix(ax, bx, smooth(f)) +
-          turn * dir * 15 -
-          flag * dir * 24 +
-          balance * 6 +
-          4 * breathe,
-        anchor[0] - 15 * Math.cos(yaw) + 8 * Math.sin(pelvis),
-        lock,
-      )
-  const y = jumping
-    ? rise
-    : mix(
-        mix(ay, by, smooth(f)) +
-          4 * Math.sin(f * Math.PI * 2) +
-          turn * 7 -
-          4 * breathe,
-        anchor[1] + 78 + 3 * Math.cos(yaw),
-        lock,
-      )
+  const x = paddle
+    ? 204 + 74 * shift - 14 * envelope(u, 1.65, 1.89, 1.98, 2.42)
+    : jumping
+      ? 232 + kick * 19
+      : mix(
+          mix(ax, bx, smooth(f)) +
+            turn * dir * 15 -
+            flag * dir * 24 +
+            -pull * 25 +
+            4 * breathe,
+          anchor[0] - 15 * Math.cos(yaw) + 8 * Math.sin(pelvis),
+          lock,
+        )
+  const y = paddle
+    ? heightAt(30) +
+      62 * shift +
+      16 * loadP -
+      12 * flyP +
+      13 * envelope(u, 1.72, 1.93, 2.03, 2.45)
+    : jumping
+      ? rise
+      : mix(
+          mix(ay, by, smooth(f)) +
+            4 * Math.sin(f * Math.PI * 2) +
+            turn * 7 -
+            pull * 13 +
+            bounce * 10 -
+            4 * breathe,
+          anchor[1] + 78 + 3 * Math.cos(yaw),
+          lock,
+        )
   const lean =
     (6 * Math.cos(p * 1.3) +
       turn * dir * 17 +
       flag * dir * 20 -
-      balance * 7 +
-      high * 10) *
+      pull * 16 -
+      flyP * 19) *
       (1 - lock) +
     depth * 6
   const width = 1 - 0.42 * turn - 0.32 * flag - 0.38 * depth * depth
@@ -240,7 +278,29 @@ function Figure({ p, replay }: { p: number; replay: number }) {
         )
       }
     }
+    if (paddle) {
+      const end = grasp(30, side, foot)
+      const start = grasp(29, side, foot)
+      if (foot) {
+        ex = mix(start[0], end[0], smooth((u - 1.61) / 0.82))
+        ey = mix(start[1], end[1], smooth((u - 1.61) / 0.82))
+        reach(x + side * 32 + 36, y + (side > 0 ? 63 : 38), flyP)
+      } else {
+        const tap = side < 0 ? paddles[1] : paddles[0]
+        const arrive = side < 0 ? 1.29 : 0.91
+        const touch = smooth((u - (arrive - 0.39)) / 0.39)
+        const release = smooth((u - arrive - 0.12) / (side < 0 ? 0.34 : 0.57))
+        ex = mix(mix(start[0], tap[0], touch), end[0], release)
+        ey = mix(mix(start[1], tap[1], touch), end[1], release)
+      }
+    }
+    if (!foot && side === dir && setup[station] && p <= station * 5) {
+      const source = setup[station]
+      const w = smooth((p - station * 5 + 1.35) / 0.75) * (1 - finish)
+      reach(source[0], source[1], w)
+    }
     if (!foot) {
+      reach(x + side * (33 + 10 * bounce), y + 14 - 34 * bounce, home)
       if (side === 1)
         reach(
           x + 51 + 11 * Math.sin(phase * 23),
@@ -260,7 +320,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
         reach(x - 49 * Math.cos(yaw) - 26 * depth, y + 3 - 15 * depth, lock)
       }
     } else {
-      if (side === dir) reach(x - dir * 73, y + 48, flag)
+      if (side === dir) reach(186, 149 - 22 * Math.sin(flag * Math.PI), flag)
 
       reach(
         x +
@@ -269,7 +329,15 @@ function Figure({ p, replay }: { p: number; replay: number }) {
         y + (side === dir ? 68 : 47) + side * 7 * Math.sin(pelvis),
         lock,
       )
-      reach(x + side * 30, 698, home)
+      if (station === 4 && side === -1) {
+        const w = weight * (1 - hook)
+        reach(
+          141 + 9 * Math.sin(hook * Math.PI),
+          -1 - 31 * Math.sin(hook * Math.PI),
+          w,
+        )
+      }
+      reach(212 + side * 21, 698, home)
     }
     const sx =
       x +
@@ -286,8 +354,17 @@ function Figure({ p, replay }: { p: number; replay: number }) {
       Math.cos(foot ? pelvis : yaw)
     // Foothold stays fixed while the outside edge pivots and the knee turns in.
     const fold = foot && side === 1 ? turn : 0
-    const jx = mix((sx + ex) / 2 - (dy / d) * curve, x + 16, fold)
-    const jy = mix((sy + ey) / 2 + (dx / d) * curve, y + 45, fold)
+    const heelBend = foot && side === -1 ? hook : 0
+    const jx = mix(
+      mix((sx + ex) / 2 - (dy / d) * curve, x + 16, fold),
+      x - 34,
+      heelBend,
+    )
+    const jy = mix(
+      mix((sy + ey) / 2 + (dx / d) * curve, y + 45, fold),
+      y - 36,
+      heelBend,
+    )
     const line =
       'M' + sx + ' ' + sy + ' L' + jx + ' ' + jy + ' ' + ex + ' ' + ey
     return (
@@ -304,13 +381,29 @@ function Figure({ p, replay }: { p: number; replay: number }) {
         />
         <path
           d={line}
-          stroke={foot ? '#637fa3' : '#f1bd9b'}
+          stroke={
+            foot
+              ? flag > 0.1
+                ? side === 1
+                  ? '#a8c8ec'
+                  : '#415878'
+                : '#637fa3'
+              : '#f1bd9b'
+          }
           strokeWidth={foot ? 15 : 8}
           transform="translate(-1 -1)"
         />
         <path
           d={'M' + sx + ' ' + sy + 'L' + jx + ' ' + jy}
-          stroke={foot ? '#7895b7' : '#fed1ae'}
+          stroke={
+            foot
+              ? flag > 0.1
+                ? side === 1
+                  ? '#b6d4f3'
+                  : '#526c8f'
+                : '#7895b7'
+              : '#fed1ae'
+          }
           strokeWidth={foot ? 18 : 10}
         />
         {foot ? (
@@ -321,7 +414,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
               ' ' +
               ey +
               ') rotate(' +
-              (side * 12 - fold * 65) +
+              (side * 12 - fold * 65 + (side === -1 ? hook * 67 : 0)) +
               ')'
             }
           >
@@ -345,6 +438,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
   return (
     <g
       className="figure"
+      data-beat={beat.toFixed(2)}
       data-pose={poseNames[station]}
       data-yaw={Math.round((yaw * 180) / Math.PI)}
       data-step={p.toFixed(2)}
@@ -481,7 +575,7 @@ function Ascent({
     }
     task.current = requestAnimationFrame(step)
   }
-  const [p, set] = useState(-1)
+  const [p, set] = useState(0)
   const [assist, toggle] = useState(true)
   const names = zh
     ? [
@@ -506,7 +600,7 @@ function Ascent({
       ]
   useEffect(() => {
     const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-    let current = -1,
+    let current = 0,
       goal = 0,
       frame = 0,
       then = performance.now()
@@ -517,8 +611,8 @@ function Ascent({
       current =
         reduced.matches || Math.abs(diff) < 0.003
           ? goal
-          : current < 0 && goal === 0
-            ? Math.min(0, current + dt / 1100)
+          : goal === 0 && current < 0.01
+            ? 0
             : goal === 10 && current >= 6.95 && current < 10
               ? Math.min(10, current + dt / 630)
               : goal === 10 && current < 6.95
@@ -546,6 +640,8 @@ function Ascent({
       const fraction =
         (scrollY - offsets[i]) / Math.max(1, offsets[i + 1] - offsets[i])
       goal = (i + Math.max(0, Math.min(1, fraction))) * stepCount
+      if (i === 0 && scrollY > 0)
+        goal = Math.max(goal, Math.min(1, scrollY / 95))
       if (Math.abs(goal - Math.round(goal / stepCount) * stepCount) < 0.15)
         goal = Math.round(goal / stepCount) * stepCount
       if (!frame) {
@@ -722,7 +818,8 @@ function Ascent({
                       return null
                     const near =
                       Math.abs(i - p) < 1.1 ||
-                      ((i === 7 || i === 10) && p >= 6 && p <= 10.5)
+                      ((i === 7 || i === 10) && p >= 6 && p <= 10.5) ||
+                      (i === 29 && p >= 28 && p <= 30)
                     if (!near && (foot || side !== (i % 2 ? 1 : -1)))
                       return null
                     return (
@@ -749,12 +846,42 @@ function Ascent({
               </g>
             ),
         )}
+        {Object.values(setup).map(([x, y]) => (
+          <use
+            key={y}
+            href="#rock"
+            fill="url(#blue)"
+            transform={'translate(' + x + ' ' + y + ') scale(.87)'}
+          />
+        ))}
+        <use
+          href="#rock"
+          fill="url(#blue)"
+          transform="translate(141 -1) scale(.88)"
+        />
+        <use
+          href="#rock"
+          fill="url(#mint)"
+          transform="translate(108 -75) scale(1.36 .92)"
+        />
+        {paddles.map(([x, y], j) => (
+          <g key={j} transform={'translate(' + x + ' ' + y + ')'}>
+            <use
+              href="#rock"
+              fill="url(#blue)"
+              transform="rotate(-20) scale(1.1 .85)"
+            />
+            <text x="23" y="3" fontSize="13" fill="#bbd2eb">
+              {j + 1}
+            </text>
+          </g>
+        ))}
         {stops.map((id, i) => {
           const left = centers[i] > 250
           const [x, y] = waypoint(i)
           const visible = y - camera > 94 && y - camera < 728
           const tutorial = i === 2 && p < 1 && !tried
-          const offset = (left ? -1 : 1) * (i === 2 ? 140 : 127)
+          const offset = (left ? -1 : 1) * (i === 2 ? 111 : 98)
           return (
             visible && (
               <a
@@ -782,15 +909,15 @@ function Ascent({
                 style={{ transform: 'translate(' + x + 'px,' + y + 'px)' }}
               >
                 <rect
-                  x={left ? -218 : -40}
+                  x={left ? -176 : -36}
                   y="-42"
-                  width="258"
+                  width="212"
                   height="84"
                   fill="transparent"
                 />
                 <circle
                   className="halo"
-                  r="29"
+                  r="23"
                   stroke="#9af9dc"
                   fill="none"
                   strokeWidth="2"
@@ -801,30 +928,30 @@ function Ascent({
                   fill="url(#jade)"
                   transform={
                     i === 2
-                      ? 'scale(2.15 1.3)'
-                      : 'rotate(' + (left ? 16 : -16) + ') scale(1.32)'
+                      ? 'scale(1.86 1.18)'
+                      : 'rotate(' + (left ? 16 : -16) + ') scale(1.06)'
                   }
                 />
                 <g
                   transform={
                     'translate(' +
                     offset +
-                    (index === i ? ' -43)' : i < index ? ' 49)' : ' 0)')
+                    (index === i ? ' -43)' : i < index ? ' 62)' : ' 0)')
                   }
                 >
                   <rect
                     className="tagBg"
-                    x="-86"
-                    y="-24"
-                    width="172"
-                    height="48"
-                    rx="24"
+                    x="-64"
+                    y="-18"
+                    width="128"
+                    height="36"
+                    rx="18"
                   />
                   <text
                     x="0"
-                    y="7"
+                    y="5"
                     textAnchor="middle"
-                    fontSize="20"
+                    fontSize="16"
                     fontWeight="600"
                   >
                     {names[i]} {index === i ? '✓' : '↗'}
@@ -870,9 +997,9 @@ function Ascent({
                   '折膝',
                   '双手飞跃',
                   '背旗',
-                  '双脚对撑',
+                  '脚跟钩挂',
                   '单手转体',
-                  '高抬脚',
+                  '双次拍点',
                 ][index]
               : 'Replay move'}
           </button>
