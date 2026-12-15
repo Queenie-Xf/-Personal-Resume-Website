@@ -63,7 +63,22 @@ function Boulder({ zh, labels }: { zh: boolean; labels: string[] }) {
       place(p)
       if (Number.isInteger(p[0]) && Number.isInteger(p[1])) {
         const i = stations.findIndex(([u, v]) => u === p[0] && v === p[1])
-        if (i >= 0) visit((old) => (old.includes(i) ? old : [...old, i]))
+        if (i >= 0) {
+          visit((old) => (old.includes(i) ? old : [...old, i]))
+          if (p[0] === goal.current[0] && p[1] === goal.current[1]) {
+            held.current = null
+            drag.current = null
+            const destination = document.getElementById(links[i])
+            if (destination) {
+              destination.focus({ preventScroll: true })
+              history.replaceState(null, '', '#' + links[i])
+              destination.scrollIntoView({
+                block: 'start',
+                behavior: reduced ? 'instant' : 'smooth',
+              })
+            }
+          }
+        }
         if (held.current) {
           const [dx, dy] = held.current
           move(dx, dy)
@@ -465,34 +480,34 @@ function Lab({ trail, zh }: { trail: boolean; zh: boolean }) {
               <g key={h}>
                 <path
                   d={'M38 ' + (130 - h / 5) + 'H360'}
-                  stroke="#a7b5b1"
+                  stroke="#586673"
                   strokeDasharray="2 4"
                 />
                 <text y={134 - h / 5}>{h}m</text>
               </g>
             ))}
-            <polygon points={'0,124 ' + path + ' 360,124'} fill="#d3dad6" />
+            <polygon points={'0,124 ' + path + ' 360,124'} fill="#303d48" />
             <polygon
               points={'0,124 ' + path + ' 360,124'}
-              fill="#769c94"
+              fill="#497472"
               clipPath="url(#distance)"
             />
             <polyline
               points={path}
-              stroke="#264f50"
+              stroke="#abebdc"
               strokeWidth="2"
               fill="none"
             />
             <path
               d={'M' + v * 30 + ' 4 V124'}
-              stroke="#984832"
+              stroke="#ffba94"
               strokeDasharray="4 3"
             />
             <circle
               cx={v * 30}
               cy={130 - heights[v * 10] / 5}
               r="4"
-              fill="#a13f24"
+              fill="#ffba94"
             />
             {[0, 3, 6, 9, 12].map((x) => (
               <text
@@ -525,7 +540,7 @@ function Lab({ trail, zh }: { trail: boolean; zh: boolean }) {
                   <span
                     style={{
                       width: price / 2.2 + '%',
-                      background: price <= v ? '#426484' : '#bdbbb6',
+                      background: price <= v ? '#9ebee5' : '#526175',
                     }}
                   />
                   <em style={{ left: v / 2.2 + '%' }} />
@@ -758,10 +773,15 @@ export default function Home() {
       <main>
         <Boulder zh={zh} labels={labels} />
         {labels.map((title, i) => (
-          <section id={ids[i]} key={i}>
+          <section id={ids[i]} key={i} tabIndex={-1}>
             <h3>
               <small>0{i + 1} /</small>
               {title}
+              {[0, 2, 4].includes(i) && (
+                <a className="resumeClimb" href="#climb">
+                  {zh ? '继续攀爬' : 'Resume climb'} ↑
+                </a>
+              )}
             </h3>
             {i === 0 && (
               <p className="intro">
@@ -772,12 +792,15 @@ export default function Home() {
             )}
             {i === 1 &&
               t.projects.items.map((p, j) => (
-                <article id={j ? 'trailmind' : 'chatdb'} key={j}>
+                <article tabIndex={-1} id={j ? 'trailmind' : 'chatdb'} key={j}>
                   <small>
                     {j
                       ? '02　/　RAG · RECOMMENDATION'
                       : '01　/　NATURAL LANGUAGE → SQL'}
                   </small>
+                  <a className="resumeClimb" href="#climb">
+                    {zh ? '继续攀爬' : 'Resume climb'} ↑
+                  </a>
                   <h4>{j ? 'TrailMind' : 'ChatDB'}</h4>
                   <p>
                     {j
