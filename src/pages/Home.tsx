@@ -123,7 +123,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
         clock(ms / 1000)
         prior = ms
       }
-      if (station === 0 || ms < 2400) id = requestAnimationFrame(update)
+      if (station === 0 || ms < 3500) id = requestAnimationFrame(update)
     }
     id = requestAnimationFrame(update)
     return () => cancelAnimationFrame(id)
@@ -141,40 +141,54 @@ function Figure({ p, replay }: { p: number; replay: number }) {
   const weight = 1 - smooth(Math.abs(p - station * stepCount) / 1.15)
   const pulse = envelope(beat, 0, 0.52, 1.05, 1.75)
   const action = weight * (0.58 + 0.42 * pulse)
-  const flag = station === 3 ? action : 0
+  const flag = station === 3 ? weight * (0.85 + 0.15 * pulse) : 0
   const balance = station === 4 ? action : 0
   const turn = station === 1 ? action : 0
-  const spin = station === 5 ? weight * envelope(beat, 0, 0.4, 1.4, 2.05) : 0
-  const swing =
-    station === 5 && beat < 2.1
-      ? 360 * smooth((beat - 0.23) / 1.52) - spin * 15 * Math.sin(beat * 4)
-      : 0
+  // The gripping hand stays in world space. Project shoulders and hips
+  // separately around a vertical axis; the pelvis follows the shoulders.
+  const lock = station === 5 ? weight * envelope(beat, 0, 0.62, 2.58, 3.28) : 0
+  const yaw = station === 5 ? 2 * Math.PI * smooth((beat - 0.55) / 1.94) : 0
+  const pelvis = station === 5 ? 2 * Math.PI * smooth((beat - 0.72) / 1.88) : 0
+  const front = Math.cos(yaw) < 0
+  const depth = Math.sin(yaw)
+  const anchor = orange(station)
   const high = station === 6 ? action : 0
-  const launch = station === 2 ? envelope(p, 8.6, 9.12, 9.18, 9.55) : 0
-  const flight = station === 2 ? envelope(p, 9.18, 9.66, 9.75, 10) : 0
+  const jump = station === 2 ? Math.min(1, Math.max(0, (p - 8.5) / 1.5)) : 0
+  const crouch = envelope(jump, 0, 0.26, 0.29, 0.49)
+  const flight = envelope(jump, 0.38, 0.57, 0.73, 0.89)
+  const absorb = envelope(jump, 0.7, 0.86, 0.88, 1)
   const k = Math.min(levels - 1, Math.floor(p)),
     f = p - k
   const [ax, ay] = k < 0 ? approach : path[k],
     [bx, by] = path[k + 1]
-  const x =
+  const x = mix(
     mix(ax, bx, smooth(f)) +
-    turn * dir * 12 -
-    flag * dir * 11 +
-    balance * 15 +
-    4 * breathe
-  const y =
+      turn * dir * 15 -
+      flag * dir * 24 +
+      balance * -26 +
+      4 * breathe,
+    anchor[0] - 15 * Math.cos(yaw) + 8 * Math.sin(pelvis),
+    lock,
+  )
+  const y = mix(
     mix(ay, by, smooth(f)) +
-    4 * Math.sin(f * Math.PI * 2) +
-    launch * 16 -
-    flight * 19 -
-    4 * breathe
+      4 * Math.sin(f * Math.PI * 2) +
+      crouch * 19 -
+      flight * 21 +
+      absorb * 8 -
+      4 * breathe,
+    anchor[1] + 78 + 3 * Math.cos(yaw),
+    lock,
+  )
   const lean =
-    6 * Math.cos(p * 1.3) +
-    turn * dir * 19 -
-    flag * dir * 16 -
-    balance * 13 +
-    high * 10
-  const anchor = orange(station)
+    (6 * Math.cos(p * 1.3) +
+      turn * dir * 17 +
+      flag * dir * 20 -
+      balance * -9 +
+      high * 10) *
+      (1 - lock) +
+    depth * 6
+  const width = 1 - 0.42 * turn - 0.32 * flag - 0.38 * depth * depth
   function limb(side: number, foot: boolean) {
     const lead = side > 0 === bx > ax
     const t = smooth(
@@ -188,10 +202,21 @@ function Figure({ p, replay }: { p: number; replay: number }) {
       ex = mix(ex, u, w)
       ey = mix(ey, v, w)
     }
-    if (k === 9 && !foot && side === dir) {
-      const catchT = smooth((f - 0.23) / 0.46)
-      ex = mix(a[0], b[0], catchT)
-      ey = mix(a[1], b[1], catchT) - 9 * Math.sin(Math.PI * catchT)
+    if (jump > 0 && jump < 1) {
+      const from = grasp(9, side, foot),
+        to = grasp(10, side, foot)
+      const t0 = smooth((jump - 0.02) / 0.19)
+      const t1 = smooth(
+        (jump - (foot ? 0.41 : 0.36)) /
+          (foot ? 0.58 : side === dir ? 0.33 : 0.48),
+      )
+      const start = grasp(8, side, foot)
+      ex = mix(mix(start[0], from[0], t0), to[0], t1)
+      ey = mix(mix(start[1], from[1], t0), to[1], t1)
+      if (foot) {
+        ex += side * 17 * flight
+        ey -= flight * 12
+      }
     }
     if (!foot) {
       if (side === 1)
@@ -211,31 +236,40 @@ function Figure({ p, replay }: { p: number; replay: number }) {
       )
       if (side !== dir) {
         reach(x + side * 87, y - 36, balance)
-        reach(x + side * 70, y - 12 + 12 * Math.sin(beat * 5), spin)
-        reach(x + side * 52, y - 98, flight)
+        reach(x - 49 * Math.cos(yaw) - 26 * depth, y + 3 - 15 * depth, lock)
+        if (jump > 0.48 && jump < 0.84)
+          reach(
+            x + side * 47,
+            y - 88,
+            Math.sin(((jump - 0.48) / 0.36) * Math.PI),
+          )
       }
     } else {
-      if (side === dir) reach(x - dir * 82, y + 30, flag)
-      if (side !== dir) reach(x + side * 75, y + 38, balance)
+      if (side === dir) reach(x - dir * 73, y + 48, flag)
+      if (side !== dir) reach(x + side * 92, y + 21, balance)
       if (side !== dir) reach(x + side * 66, y - 28, high)
       reach(
-        x + side * (40 + 20 * Math.sin(beat * 4 + side)),
-        y + (side === dir ? 64 : 30),
-        spin,
+        x +
+          side * 24 * Math.cos(pelvis) +
+          (side === dir ? 31 : -24) * Math.sin(pelvis),
+        y + (side === dir ? 68 : 47) + side * 7 * Math.sin(pelvis),
+        lock,
       )
-      reach(x + side * 59, y + 35, flight)
       reach(x + side * 30, 698, home)
     }
     const sx =
-        x + side * (foot ? 11 : 17) * (1 - 0.48 * turn) + (foot ? 0 : lean),
-      sy = y - (foot ? 0 : 48)
+      x +
+      side * (foot ? 11 * Math.cos(pelvis) : 17 * Math.cos(yaw)) * width +
+      (foot ? 0 : lean)
+    const sy = y - (foot ? 0 : 48)
     const dx = ex - sx,
       dy = ey - sy,
       d = Math.max(1, Math.hypot(dx, dy))
     const curve =
       Math.sqrt(Math.max(0, (foot ? 48 : 39) ** 2 - (d * d) / 4)) *
       side *
-      (foot ? -1 : 1)
+      (foot ? -1 : 1) *
+      Math.cos(foot ? pelvis : yaw)
     const jx = (sx + ex) / 2 - (dy / d) * curve,
       jy = (sy + ey) / 2 + (dx / d) * curve
     const line =
@@ -290,7 +324,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
     <g
       className="figure"
       data-pose={poseNames[station]}
-      transform={'rotate(' + swing + ' ' + anchor.join(' ') + ')'}
+      data-yaw={Math.round((yaw * 180) / Math.PI)}
       data-step={p.toFixed(2)}
     >
       {home > 0 && powder > 0 && powder < 1.5 && (
@@ -308,8 +342,8 @@ function Figure({ p, replay }: { p: number; replay: number }) {
         </g>
       )}
       {limb(-1, true)}
-      {limb(1, true)}
-      {limb(1, false)}
+      {flag === 0 && limb(1, true)}
+      {!front && limb(1, false)}
       {limb(-1, false)}
       <g
         transform={
@@ -320,7 +354,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
           ') rotate(' +
           lean +
           ') scale(' +
-          (1 - 0.36 * turn) +
+          width +
           ' 1)'
         }
       >
@@ -340,6 +374,9 @@ function Figure({ p, replay }: { p: number; replay: number }) {
             fill="none"
             opacity=".65"
           />
+          {front && (
+            <path d="M-16 -48Q0 -32 16 -48L14 -12H-14Z" fill="url(#vest)" />
+          )}
           <g
             transform={
               'rotate(' + home * 18 * Math.sin(phase * 1.4) + ' 0 -62)'
@@ -351,7 +388,21 @@ function Figure({ p, replay }: { p: number; replay: number }) {
                 d="M-15 -59Q-25 -89 1 -88Q23 -87 15 -62Q6 -50 -15 -59"
                 fill="url(#hair)"
               />
-              <g className="tail">
+              {front && (
+                <g>
+                  <ellipse cy="-65" rx="13" ry="14" fill="url(#skin)" />
+                  <path
+                    d="M-13 -71Q-10 -86 12 -78L14 -69Q4 -71 -2 -77Z"
+                    fill="url(#hair)"
+                  />
+                  <path
+                    d="M-8 -67h4M4 -67h4"
+                    stroke="#433838"
+                    strokeWidth="2"
+                  />
+                </g>
+              )}
+              <g className="tail" opacity={front ? 0 : 1}>
                 <path
                   d="M-9 -75Q-36 -81 -32 -52T-46 -26Q-20 -26 -21 -51T-9 -69"
                   fill="url(#hair)"
@@ -367,14 +418,47 @@ function Figure({ p, replay }: { p: number; replay: number }) {
           strokeWidth="6"
           fill="none"
         />
-        <path d="M-11 -5L-8 11Q0 16 9 11L11 -5Z" fill="url(#chalk)" />
-        <ellipse cy="-5" rx="11" ry="3.5" fill="#ffe4be" />
+        <g opacity={front ? 0 : 1}>
+          <path d="M-11 -5L-8 11Q0 16 9 11L11 -5Z" fill="url(#chalk)" />
+          <ellipse cy="-5" rx="11" ry="3.5" fill="#ffe4be" />
+        </g>
       </g>
+      {flag > 0 && limb(1, true)}
+      {front && limb(1, false)}
     </g>
   )
 }
-function Ascent({ zh }: { zh: boolean }) {
+function Ascent({
+  zh,
+  preview,
+  focus,
+}: {
+  zh: boolean
+  preview: number
+  focus: (i: number) => void
+}) {
+  const [tried, markTried] = useState(false)
   const [replay, play] = useState(0)
+  const [repeatStep, repeat] = useState<number | null>(null)
+  const task = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(task.current), [])
+  function replayMove() {
+    cancelAnimationFrame(task.current)
+    play((v) => v + 1)
+    if (index !== 2 || matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return
+    const start = performance.now()
+    function step(now: number) {
+      const fraction = (now - start) / 1200
+      if (fraction >= 1) {
+        repeat(null)
+        return
+      }
+      repeat(8.5 + fraction * 1.5)
+      task.current = requestAnimationFrame(step)
+    }
+    task.current = requestAnimationFrame(step)
+  }
   const [p, set] = useState(-1)
   const [assist, toggle] = useState(true)
   const names = zh
@@ -413,8 +497,8 @@ function Ascent({ zh }: { zh: boolean }) {
           ? goal
           : current < 0 && goal === 0
             ? Math.min(0, current + dt / 1100)
-            : goal === 10 && current >= 8.55 && current < 10
-              ? Math.min(10, current + dt / 535)
+            : goal === 10 && current >= 8.32 && current < 10
+              ? Math.min(10, current + dt / 690)
               : current + diff * (1 - Math.exp(-dt / 105))
       set(current)
       frame = current === goal ? 0 : requestAnimationFrame(animate)
@@ -490,10 +574,10 @@ function Ascent({ zh }: { zh: boolean }) {
       aria-label={zh ? '攀岩路线' : 'Climbing route'}
     >
       <div className="rockHint">
-        <i />
+        <span>{zh ? '攀岩导航' : 'Climb to explore'}</span>{' '}
         {zh
-          ? '点击橙色岩点，直达对应内容'
-          : 'Click an orange hold to jump to a section'}
+          ? '点橙色岩点，左侧直达对应章节'
+          : 'Select a hold to jump to its section'}
       </div>
       <svg
         className="mount"
@@ -632,24 +716,40 @@ function Ascent({ zh }: { zh: boolean }) {
         {stops.map((id, i) => {
           const left = centers[i] > 250
           const [x, y] = orange(i)
-          const visible = y - camera > 115 && y - camera < 724
+          const visible = y - camera > 94 && y - camera < 728
+          const tutorial = i === 2 && p < 1 && !tried
+          const offset = left ? -127 : 127
           return (
             visible && (
               <a
                 href={'#' + id}
                 key={id}
                 aria-label={names[i]}
-                className="station"
+                className={
+                  'station' +
+                  (tutorial ? ' tutorial' : '') +
+                  (i === preview ? ' lit' : '')
+                }
+                onPointerEnter={(e) => {
+                  if (e.pointerType === 'mouse') focus(i)
+                }}
+                onPointerLeave={() => focus(-1)}
+                onFocus={() => focus(i)}
+                onBlur={() => focus(-1)}
                 data-stop={id}
                 aria-current={index === i ? 'location' : undefined}
-                onClick={() => play((n) => n + 1)}
+                onClick={() => {
+                  focus(-1)
+                  markTried(true)
+                  play((n) => n + 1)
+                }}
                 style={{ transform: 'translate(' + x + 'px,' + y + 'px)' }}
               >
                 <rect
-                  x="-84"
-                  y="-67"
-                  width="168"
-                  height="103"
+                  x={left ? -218 : -40}
+                  y="-42"
+                  width="258"
+                  height="84"
                   fill="transparent"
                 />
                 <circle
@@ -665,16 +765,42 @@ function Ascent({ zh }: { zh: boolean }) {
                   fill="url(#peach)"
                   transform={'rotate(' + (left ? 16 : -16) + ') scale(1.32)'}
                 />
-                <text
-                  textAnchor="middle"
-                  x="0"
-                  y="-39"
-                  fill={index === i ? '#ffdabc' : '#e1eaf5'}
-                  fontWeight="500"
-                  fontSize="19"
+                <g
+                  transform={
+                    'translate(' + offset + (index === i ? ' -43)' : ' 0)')
+                  }
                 >
-                  {names[i]} ↗
-                </text>
+                  <rect
+                    className="tagBg"
+                    x="-86"
+                    y="-24"
+                    width="172"
+                    height="48"
+                    rx="24"
+                  />
+                  <text
+                    x="0"
+                    y="7"
+                    textAnchor="middle"
+                    fontSize="20"
+                    fontWeight="600"
+                  >
+                    {names[i]} {index === i ? '✓' : '↗'}
+                  </text>
+                </g>
+                {tutorial && (
+                  <g className="tapDemo" pointerEvents="none">
+                    <path
+                      d="M0 22 L2 58 12 50 20 66 27 62 19 46 33 45Z"
+                      stroke="#1c2430"
+                      strokeWidth="2"
+                      fill="#fff"
+                    />
+                    <text x="40" y="60" fontSize="18" fill="#ffccaa">
+                      {zh ? '点这里看项目' : 'Try this hold'}
+                    </text>
+                  </g>
+                )}
               </a>
             )
           )
@@ -699,13 +825,28 @@ function Ascent({ zh }: { zh: boolean }) {
               />
             )),
           )}
-        <Figure p={p} replay={replay} />
+        <Figure
+          p={repeatStep !== null && Math.abs(p - 10) < 0.05 ? repeatStep : p}
+          replay={replay}
+        />
       </svg>
       <div className="status">
+        {Math.abs(p - index * 5) < 0.05 && index > 0 && index < 7 && (
+          <button className="replay" onClick={replayMove}>
+            ↻{' '}
+            {zh
+              ? '重播' +
+                ['', '侧身', '跳抓', '背旗', '平衡', '单手转体', '高抬脚'][
+                  index
+                ]
+              : 'Replay move'}
+          </button>
+        )}
         <button aria-pressed={assist} onClick={() => toggle(!assist)}>
           A* {zh ? '引导线' : 'Path'} {assist ? 'ON' : 'OFF'}
         </button>
         <a href={'#' + stops[(index + 1) % stops.length]}>
+          {zh ? '前往 ' : 'Go to '}
           {names[(index + 1) % names.length]} {index === 7 ? '↑' : '↓'}
         </a>
       </div>
@@ -931,6 +1072,7 @@ export default function Home() {
   const zh = lang === 'zh',
     t = content[lang]
   const [expanded, expand] = useState([false, false])
+  const [preview, focus] = useState(-1)
   const [active, mark] = useState(0)
   const [panel, show] = useState('ask')
   const [answer, ask] = useState(-1)
@@ -1002,7 +1144,7 @@ export default function Home() {
         e.currentTarget.style.setProperty('--y', e.clientY + 'px')
       }}
     >
-      <Ascent zh={zh} />
+      <Ascent zh={zh} preview={preview} focus={focus} />
       <header id="base">
         <div className="row">
           <small>
@@ -1021,13 +1163,47 @@ export default function Home() {
             ? '方向 · 南加州大学应用数据科学硕士'
             : 'M.S. in Applied Data Science · USC'}
         </p>
-        <a className="begin" href="#about">
-          {zh ? '向下滚动，开始攀爬' : 'Scroll to climb'} ↓
+        <a
+          className="firstMove"
+          href={preview === 1 ? '#about' : '#chatdb'}
+          onPointerEnter={() => focus(2)}
+          onPointerLeave={() => focus(-1)}
+          onClick={() => focus(-1)}
+        >
+          <span className="holdIcon" aria-hidden="true" />
+          <span>
+            <b>
+              {preview === 1
+                ? zh
+                  ? '关于我'
+                  : 'About me'
+                : zh
+                  ? '试试点击右侧的 ChatDB 岩点'
+                  : 'Try the ChatDB hold on the right'}
+            </b>
+            <small>
+              {preview === 1
+                ? zh
+                  ? '我的 AI 与数据科学背景'
+                  : 'My background in applied AI'
+                : preview === 2
+                  ? zh
+                    ? 'ChatDB · 用自然语言查询酒店价格'
+                    : 'ChatDB · Query hotel prices in natural language'
+                  : zh
+                    ? '点岩点直达项目，也可以向下滚动'
+                    : 'Jump straight to a project or scroll to explore'}
+            </small>
+          </span>
+          <span aria-hidden="true">→</span>
         </a>
         <nav>
           {labels.map((label, i) => (
             <a
               href={'#' + ids[i]}
+              onPointerEnter={() => focus([1, 2, 4, 5, 6][i])}
+              onPointerLeave={() => focus(-1)}
+              className={preview === [1, 2, 4, 5, 6][i] ? 'match' : ''}
               aria-current={active === i ? 'location' : undefined}
               key={i}
             >
@@ -1078,6 +1254,8 @@ export default function Home() {
                   <h4>
                     <button
                       className="projectToggle"
+                      onPointerEnter={() => focus(j + 2)}
+                      onPointerLeave={() => focus(-1)}
                       aria-controls={'work-' + j}
                       aria-expanded={expanded[j]}
                       onClick={() =>
