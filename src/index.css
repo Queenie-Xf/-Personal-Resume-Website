@@ -793,3 +793,113 @@ footer h2 {
     z-index: 2;
   }
 }
+.projectToggle {
+  font: inherit;
+  letter-spacing: inherit;
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  min-height: 62px;
+}
+.projectToggle span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #b7cee8;
+}
+.projectToggle svg {
+  transition: transform 0.3s;
+}
+.projectToggle[aria-expanded='true'] svg {
+  transform: rotate(45deg);
+}
+.projectBody:not([hidden]) {
+  animation: rise 0.35s ease-out;
+}
+#projects article {
+  margin-bottom: clamp(50px, 10vh, 110px);
+}
+#projects article:target .projectToggle,
+#projects article:hover .projectToggle {
+  color: #ffc7a3;
+}
+.rockHint {
+  position: absolute;
+  z-index: 2;
+  top: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: #ffcfac;
+  font-size: 14px;
+  pointer-events: none;
+}
+.rockHint i {
+  background: #ffac73;
+  box-shadow: 0 0 12px #ffaf75;
+}
+.station text {
+  paint-order: stroke;
+  stroke: #1d2734;
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
+.halo {
+  animation: beacon 2.15s ease-out infinite;
+  transform-origin: 0 0;
+}
+@keyframes beacon {
+  0% {
+    transform: scale(0.72);
+    opacity: 1;
+  }
+  90%,
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+.station:focus-visible .halo,
+.station:hover .halo,
+.station[aria-current] .halo {
+  animation: none;
+  opacity: 0.9;
+}
+.station:hover text,
+.station[aria-current] text {
+  fill: #ffd3af;
+}
+.site:has(#chatdb:hover) [data-stop='chatdb'] text,
+.site:has(#trailmind:hover) [data-stop='trailmind'] text {
+  fill: #ffc28f;
+  font-weight: 700;
+}
+.site:has([data-stop='chatdb']:hover) #chatdb h4,
+.site:has([data-stop='trailmind']:hover) #trailmind h4 {
+  color: #ffc28f;
+}
+@media (max-width: 650px) {
+  .rockHint {
+    top: 5%;
+    font-size: 12px;
+  }
+  .ascent:not(.baseScene) .rockHint {
+    left: 5vw;
+    transform: none;
+    top: 10%;
+    font-size: 10px;
+  }
+  .ascent:not(.baseScene) .mount {
+    clip-path: inset(13% 0);
+    transform: scale(1.27);
+  }
+  .projectToggle {
+    font-size: 29px;
+  }
+  .projectToggle span {
+    font-size: 12px;
+  }
+}
