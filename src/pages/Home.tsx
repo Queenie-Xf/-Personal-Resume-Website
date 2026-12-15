@@ -12,184 +12,271 @@ import {
 import { contact, content, type Lang } from '../content'
 
 const ids = ['about', 'projects', 'experience', 'skills', 'education']
-function Sculpture({ zh }: { zh: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null)
-  const [mode, set] = useState(0)
-  useEffect(() => {
-    const canvas = ref.current!,
-      ctx = canvas.getContext('2d')!
-    let frame = 0,
-      last = -100,
-      x = 0,
-      y = 0,
-      rx = 0,
-      ry = 0
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const { sin, cos, PI } = Math
-    function draw(ms: number) {
-      if (!reduce) frame = requestAnimationFrame(draw)
-      if (ms - last < 32 || canvas.getBoundingClientRect().bottom < 0) return
-      last = ms
-      rx += (x - rx) * 0.105
-      ry += (y - ry) * 0.105
-      const time = reduce ? 0 : ms * 0.00038
-      ctx.setTransform(2, 0, 0, 2, 440, 125)
-      ctx.clearRect(-220, -63, 440, 126)
-      ctx.globalCompositeOperation = 'lighter'
-      for (let i = 0; i < 44; i++) {
-        const v = (i / 44) * 2 * PI
-        ctx.beginPath()
-        for (let k = 0; k <= 210; k++) {
-          const u = (k / 210) * 2 * PI
-          const a = v + u * 3 + time
-          const r = 1 + 0.24 * cos(a) + 0.13 * sin(3 * u + time)
-          const X =
-            mode === 0
-              ? sin(u) * r
-              : mode === 1
-                ? sin(u) * cos(v)
-                : cos(u) * cos(v)
-          const Y =
-            mode === 0
-              ? sin(2 * u) * 0.67 + 0.31 * sin(a)
-              : mode === 1
-                ? cos(u)
-                : sin(3 * u + time) * 0.58 + 0.28 * sin(v)
-          const Z =
-            mode === 0
-              ? cos(u) * 0.57 + 0.2 * cos(a)
-              : mode === 1
-                ? sin(u) * sin(v)
-                : sin(u) * cos(v)
-          const angle = rx * 0.85 + 0.23 * sin(time) + 0.12
-          const depth = Z * cos(angle) - X * sin(angle)
-          const tilt = ry * 0.7 + 0.22 * cos(time)
-          const px = (X * cos(angle) + Z * sin(angle)) * (mode === 1 ? 52 : 142)
-          const py = (Y * cos(tilt) - depth * sin(tilt)) * 49
-          ctx.lineTo(px, py)
-          if (k === Math.floor((time * 45 + i * 17) % 210) && i % 3 === 0) {
-            ctx.fillStyle = '#dceaff'
-            ctx.fillRect(px - 1, py - 1, 2, 2)
-          }
-        }
-        ctx.lineWidth = 0.62
-        ctx.strokeStyle =
-          'rgba(113,174,255,' + (0.21 + 0.15 * cos(v + time)) + ')'
-        ctx.stroke()
-      }
-    }
-    function move(e: PointerEvent) {
-      const b = canvas.getBoundingClientRect()
-      x = (e.clientX - b.left) / b.width - 0.5
-      y = (e.clientY - b.top) / b.height - 0.5
-    }
-    function reset() {
-      x = y = 0
-    }
-    canvas.addEventListener('pointermove', move)
-    canvas.addEventListener('pointerleave', reset)
-    draw(0)
-    return () => {
-      cancelAnimationFrame(frame)
-      canvas.removeEventListener('pointermove', move)
-      canvas.removeEventListener('pointerleave', reset)
-    }
-  }, [mode])
+function Postcard({ zh }: { zh: boolean }) {
+  const [page, set] = useState(0)
+  const titles = ['ChatDB', 'TrailMind', zh ? '工作经历' : 'Experience']
+  const hints = zh
+    ? ['用预算选酒店', '规划徒步距离', '查看我的工作成果']
+    : ['Find a stay', 'Plan a hike', 'Explore my work']
   return (
-    <button className="sculpt" onClick={() => set((mode + 1) % 3)}>
-      <canvas ref={ref} width="880" height="250" />
-      <small>
-        0{mode + 1} / 03　{zh ? '点击切换形态' : 'Switch form'} ↻
-      </small>
-    </button>
+    <div className="post">
+      <a
+        key={page}
+        className="print"
+        href={'#' + ['chatdb', 'trailmind', 'experience'][page]}
+      >
+        <svg
+          viewBox="0 0 420 135"
+          preserveAspectRatio="xMaxYMid slice"
+          aria-hidden="true"
+        >
+          <rect
+            width="420"
+            height="135"
+            fill={['#d6dfe5', '#dadfcf', '#ebd8c6'][page]}
+          />
+          <circle cx="339" cy="42" r="25" fill="#d7835f" />
+          <path
+            fill="#9aafb9"
+            d="M120 135 235 62 261 74 310 39 372 88 420 54V135Z"
+          />
+          <path
+            fill="#f9f5e9"
+            d="M283 58 310 39 339 62 313 50 304 55 305 49Z"
+          />
+          <path fill="#617e87" d="M130 135 Q230 118 286 79 T420 94V135Z" />
+          {page === 1 ? (
+            <>
+              {Array.from({ length: 38 }, (_, i) => (
+                <path
+                  key={i}
+                  transform={
+                    'translate(' +
+                    (213 + i * 6) +
+                    ' ' +
+                    (125 - 38 * Math.sin(i / 16) + 10 * Math.sin(i * 17)) +
+                    ')'
+                  }
+                  d="M0 -30 -6 -9 -3 -11 -9 5H9L3 -11 6 -9Z"
+                  fill="#324f52"
+                />
+              ))}
+            </>
+          ) : (
+            Array.from({ length: page ? 11 : 5 }, (_, i) => (
+              <g
+                key={i}
+                transform={
+                  'translate(' +
+                  (237 + i * (page ? 17 : 35)) +
+                  ' ' +
+                  (page
+                    ? 36 + 25 * Math.sin(i * 4)
+                    : 74 + 9 * Math.sin(i * 4)) +
+                  ')'
+                }
+              >
+                <rect
+                  width={page ? 17 : 33}
+                  height="100"
+                  fill={i % 2 ? '#33495d' : '#496478'}
+                />
+                {!page && <path d="M-3 0 16 -17 36 0Z" fill="#99563f" />}
+                {Array.from({ length: 8 }, (_, k) => (
+                  <rect
+                    key={k}
+                    x={4 + 8 * (k % 2)}
+                    y={6 + 11 * Math.floor(k / 2)}
+                    width="3"
+                    height="5"
+                    fill="#ffe5b2"
+                  />
+                ))}
+              </g>
+            ))
+          )}
+          <path d="M0 135Q183 96 273 111T420 95V135Z" fill="#253e4c" />
+        </svg>
+        <div>
+          <small>0{page + 1} / 03</small>
+          <b>{titles[page]} ↗</b>
+          {hints[page]}
+        </div>
+      </a>
+      <div className="turn">
+        <span>{zh ? '快速浏览' : 'Quick tour'}</span>
+        <button
+          aria-label={zh ? '上一张' : 'Previous'}
+          onClick={() => set((page + 2) % 3)}
+        >
+          ←
+        </button>
+        <button
+          aria-label={zh ? '下一张' : 'Next'}
+          onClick={() => set((page + 1) % 3)}
+        >
+          →
+        </button>
+      </div>
+    </div>
   )
 }
 
 function Lab({ trail, zh }: { trail: boolean; zh: boolean }) {
-  const [value, set] = useState(trail ? 6 : 165)
+  const [v, set] = useState(trail ? 7 : 165)
+  const [only, filter] = useState(false)
   const hotels = [
     ['Pine House', 119],
     ['Cedar Inn', 149],
     ['Vista Lodge', 189],
   ] as const
-  const matches = hotels.filter((h) => h[1] <= value)
-  const points = Array.from({ length: value * 10 + 1 }, (_, i) => [
-    i * 3.3,
-    77 -
-      i * 0.39 -
-      9 * Math.sin(i * 0.15) -
-      5 * Math.cos(i * 0.36) -
-      3 * Math.sin(i * 0.82),
-  ])
-  const last = points[points.length - 1]
-  const line = points.map((p) => p.join(',')).join(' ')
+  const matches = hotels.filter((h) => h[1] <= v)
+  const heights = Array.from({ length: 121 }, (_, i) =>
+    Math.round(
+      200 +
+        3 * i +
+        65 * Math.sin(i * 0.15) +
+        28 * Math.cos(i * 0.36) +
+        12 * Math.sin(i * 0.82),
+    ),
+  )
+  const path = heights.map((h, i) => i * 3 + ',' + (130 - h / 5)).join(' ')
+  const title = trail
+    ? zh
+      ? '路线海拔图'
+      : 'Elevation profile'
+    : zh
+      ? '每晚房价对比'
+      : 'Nightly rates'
   return (
-    <div className="lab">
+    <div className="chart">
+      <div className="cap">
+        <b>{title}</b>
+        <span>{zh ? '模拟数据' : 'Sample data'}</span>
+      </div>
+      {trail ? (
+        <>
+          <svg
+            viewBox="-3 0 366 144"
+            width="100%"
+            role="img"
+            aria-label={title}
+          >
+            <defs>
+              <clipPath id="distance">
+                <rect width={v * 30} height="130" />
+              </clipPath>
+            </defs>
+            {[200, 400, 600].map((h) => (
+              <g key={h}>
+                <path
+                  d={'M38 ' + (130 - h / 5) + 'H360'}
+                  stroke="#a7b5b1"
+                  strokeDasharray="2 4"
+                />
+                <text y={134 - h / 5}>{h}m</text>
+              </g>
+            ))}
+            <polygon points={'0,124 ' + path + ' 360,124'} fill="#d3dad6" />
+            <polygon
+              points={'0,124 ' + path + ' 360,124'}
+              fill="#769c94"
+              clipPath="url(#distance)"
+            />
+            <polyline
+              points={path}
+              stroke="#264f50"
+              strokeWidth="2"
+              fill="none"
+            />
+            <path
+              d={'M' + v * 30 + ' 4 V124'}
+              stroke="#984832"
+              strokeDasharray="4 3"
+            />
+            <circle
+              cx={v * 30}
+              cy={130 - heights[v * 10] / 5}
+              r="4"
+              fill="#a13f24"
+            />
+            {[0, 3, 6, 9, 12].map((x) => (
+              <text
+                key={x}
+                x={30 * x}
+                y="141"
+                textAnchor={x === 0 ? 'start' : x === 12 ? 'end' : 'middle'}
+              >
+                {x} km
+              </text>
+            ))}
+          </svg>
+          <div>
+            {zh ? '终点海拔' : 'Elevation'} {heights[v * 10]} m ·{' '}
+            {zh ? '预计' : 'Est.'} {v * 20} min
+          </div>
+        </>
+      ) : (
+        <>
+          {hotels.map(([name, price]) =>
+            only && price > v ? null : (
+              <button
+                key={name}
+                className="bar"
+                onClick={() => set(price)}
+                aria-label={name + ' $' + price}
+              >
+                <span>{name}</span>
+                <span className="track">
+                  <span
+                    style={{
+                      width: price / 2.2 + '%',
+                      background: price <= v ? '#426484' : '#bdbbb6',
+                    }}
+                  />
+                  <em style={{ left: v / 2.2 + '%' }} />
+                </span>
+                ${price}
+              </button>
+            ),
+          )}
+          {only && !matches.length && (
+            <p>{zh ? '没有符合预算的酒店' : 'No matches'}</p>
+          )}
+          <div className="cap">
+            <span>
+              {matches.length}/3 {zh ? '符合预算' : 'within budget'}
+            </span>
+            <button aria-pressed={only} onClick={() => filter(!only)}>
+              {only
+                ? zh
+                  ? '显示全部'
+                  : 'Show all'
+                : zh
+                  ? '只看符合项'
+                  : 'Filter results'}
+            </button>
+          </div>
+        </>
+      )}
       <label>
         {trail
           ? zh
-            ? '徒步距离'
+            ? '拖动调整距离'
             : 'Distance'
           : zh
-            ? '每晚上限'
-            : 'Nightly budget'}
-        <strong>{trail ? value + ' km' : '$' + value}</strong>
+            ? '拖动调整预算'
+            : 'Budget'}
+        <strong>{trail ? v + ' km' : '$' + v}</strong>
+        <input
+          type="range"
+          min={trail ? 1 : 100}
+          max={trail ? 12 : 220}
+          value={v}
+          onChange={(e) => set(+e.target.value)}
+        />
       </label>
-      <input
-        aria-label={trail ? 'Distance' : 'Budget'}
-        type="range"
-        min={trail ? 1 : 100}
-        max={trail ? 12 : 220}
-        step={trail ? 1 : 5}
-        value={value}
-        onChange={(e) => set(+e.target.value)}
-      />
-      {trail ? (
-        <svg
-          viewBox="0 0 400 94"
-          width="100%"
-          role="img"
-          aria-label={zh ? '模拟海拔剖面' : 'Sample elevation'}
-        >
-          <defs>
-            <linearGradient id="sky" x2="0" y2="1">
-              <stop stopColor="#9ecaff" stopOpacity=".6" />
-              <stop offset="1" stopColor="#759dee" stopOpacity=".03" />
-            </linearGradient>
-          </defs>
-          <polygon
-            points={'0,94 ' + line + ' ' + last[0] + ',94'}
-            fill="url(#sky)"
-          />
-          <polyline
-            points={line}
-            fill="none"
-            stroke="#bcd9ff"
-            strokeWidth="2"
-          />
-          <circle cx={last[0]} cy={last[1]} r="4" fill="white" />
-        </svg>
-      ) : (
-        <>
-          <code>SELECT name FROM hotels WHERE price &lt;= {value};</code>
-          {hotels.map(([name, price]) => (
-            <div
-              className="hotel"
-              key={name}
-              style={{ opacity: price <= value ? 1 : 0.42 }}
-            >
-              {name}
-              <span style={{ width: price / 2.2 + '%' }} />${price}
-            </div>
-          ))}
-        </>
-      )}
-      <small aria-live="polite">
-        {zh ? '模拟数据' : 'SAMPLE'}　/　
-        {trail
-          ? (zh ? '预计用时 ' : 'Est. ') + value * 20 + ' min'
-          : matches.length + (zh ? ' 家符合条件' : ' matches')}
-      </small>
+      {!trail && <code>SELECT name FROM hotels WHERE price &lt;= {v};</code>}
     </div>
   )
 }
@@ -341,7 +428,7 @@ export default function Home() {
             ? '方向 · 南加州大学应用数据科学硕士'
             : 'M.S. in Applied Data Science · USC'}
         </p>
-        <Sculpture zh={zh} />
+        <Postcard zh={zh} />
         <nav>
           {labels.map((label, i) => (
             <a
@@ -387,7 +474,7 @@ export default function Home() {
             )}
             {i === 1 &&
               t.projects.items.map((p, j) => (
-                <article key={j}>
+                <article id={j ? 'trailmind' : 'chatdb'} key={j}>
                   <small>
                     {j
                       ? '02　/　RAG · RECOMMENDATION'
@@ -446,6 +533,14 @@ export default function Home() {
                     <Plus />
                   </summary>
                   <div className="fade">
+                    <div className="results">
+                      {e.metrics.map((m) => (
+                        <div key={m.label}>
+                          <strong>{m.value}</strong>
+                          {m.label}
+                        </div>
+                      ))}
+                    </div>
                     {e.points.map((point) => (
                       <p key={point}>{point}</p>
                     ))}
