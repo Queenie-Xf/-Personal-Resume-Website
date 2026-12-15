@@ -903,3 +903,187 @@ footer h2 {
     font-size: 12px;
   }
 }
+.firstMove {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: fit-content;
+  margin-top: 30px;
+  color: #ffbf95;
+  font-size: 17px;
+  line-height: 1.55;
+}
+.firstMove small {
+  display: block;
+  color: #b5c2d1;
+  margin-top: 4px;
+  font-size: 14px;
+}
+.firstMove span:last-child {
+  font-size: 26px;
+  transition: transform 0.3s;
+}
+.firstMove:hover span:last-child {
+  transform: translateX(9px);
+}
+.holdIcon {
+  width: 36px;
+  height: 23px;
+  transform: rotate(-18deg);
+  border-radius: 55% 37% 60% 35%;
+  background:
+    radial-gradient(circle at 54% 48%, #593e32 6%, transparent 8%),
+    linear-gradient(165deg, #ffe1be, #efa071 54%, #b86c4a 56%, #834633);
+  box-shadow: 0 4px 8px #0005;
+}
+nav a.match {
+  color: #ffbc90;
+}
+.rockHint {
+  font-size: 14px;
+  color: #becbda;
+}
+.rockHint span {
+  margin-right: 9px;
+  color: #ffbb8b;
+  font-weight: 600;
+}
+.station .tagBg {
+  fill: #1d2735;
+  stroke: #eeb48e;
+  stroke-width: 1.4;
+  transition: fill 0.2s;
+}
+.station text {
+  stroke: none;
+  fill: #ffe2ce;
+}
+.station:is(.lit, .tutorial, :hover, :focus-visible) .tagBg {
+  fill: #ffbd90;
+  stroke: #ffe1c9;
+}
+.station:is(.lit, .tutorial, :hover, :focus-visible) text {
+  fill: #192331 !important;
+}
+.station[aria-current='true'],
+.station[aria-current='location'] {
+  opacity: 0.81;
+}
+.station .tapDemo text {
+  fill: #ffcead !important;
+  paint-order: stroke;
+  stroke: #232d39;
+  stroke-width: 4px;
+}
+.tapDemo {
+  animation: tap 2.4s ease-in-out infinite;
+}
+@keyframes tap {
+  0%,
+  85%,
+  100% {
+    transform: translate(16px, 16px);
+  }
+  40%,
+  55% {
+    transform: translate(-1px, -12px);
+  }
+  48% {
+    transform: translate(-1px, -9px) scale(0.93);
+  }
+}
+.status {
+  gap: 12px;
+  left: 5%;
+  font-size: 12px;
+}
+.status a {
+  border-radius: 35px;
+  padding: 6px 12px;
+  background: #ffc69e;
+  color: #18202a;
+  font-weight: 600;
+}
+.status button {
+  order: 3;
+  color: #b6c0d0;
+}
+.currentStop {
+  color: #d3dce5;
+}
+@media (max-width: 1100px) {
+  .currentStop {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .status {
+    bottom: 9%;
+    gap: 5px;
+  }
+  .firstMove {
+    font-size: 14px;
+    gap: 8px;
+  }
+  .firstMove small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 650px) {
+  .firstMove {
+    display: none;
+  }
+  .rockHint,
+  .ascent:not(.baseScene) .rockHint {
+    display: none;
+  }
+  .baseScene .mount {
+    transform: scale(1.17);
+    clip-path: inset(7% 0);
+    mask-image: none;
+  }
+  .status {
+    left: 4vw;
+    bottom: 9%;
+    font-size: 11px;
+  }
+  .status a {
+    padding: 6px 8px;
+  }
+  .ascent:not(.baseScene) .status button {
+    display: none;
+  }
+  .ascent:not(.baseScene) .status {
+    bottom: 18%;
+  }
+}
+.status .replay {
+  order: 0;
+  color: #e4edf7;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@media (max-width: 1100px) {
+  .status {
+    flex-wrap: wrap;
+    max-width: 76%;
+  }
+  .status:has(.replay) button[aria-pressed] {
+    display: none;
+  }
+}
+@media (max-width: 650px) {
+  .ascent:not(.baseScene) .status .replay {
+    display: flex;
+  }
+  .ascent:not(.baseScene) .status {
+    align-items: flex-start;
+    gap: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status .replay,
+  .ascent:not(.baseScene) .status .replay {
+    display: none;
+  }
+}
