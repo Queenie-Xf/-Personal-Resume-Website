@@ -12,53 +12,108 @@ import {
 import { contact, content, type Lang } from '../content'
 
 const ids = ['about', 'projects', 'experience', 'skills', 'education']
-const grip = (i: number) => [34 + 38 * i, 83 - 6 * i + (i % 2 ? -6 : 0)]
-const ledge = (i: number) => [34 + 38 * i, 169 - 6 * i + (i % 2 ? 0 : -9)]
+type Point = [number, number]
+const stations: Point[] = [
+  [4, 0],
+  [2, 2],
+  [6, 4],
+  [3, 6],
+  [5, 8],
+]
+const spot = (col: number, row: number): Point => [col * 40, -row * 40]
+const directions: Record<string, Point> = {
+  ArrowUp: [0, 1],
+  ArrowDown: [0, -1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+}
 function Boulder({ zh, labels }: { zh: boolean; labels: string[] }) {
-  const [position, place] = useState(0)
-  const [target, aim] = useState(0)
-  const pos = useRef(0)
-  const [peek, preview] = useState<number | null>(null)
-  useEffect(() => {
-    const goal = target * 2
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      pos.current = goal
-      place(goal)
-      return
-    }
-    let id = 0,
-      previous = performance.now()
-    function step(now: number) {
-      const delta = goal - pos.current
-      pos.current +=
-        Math.sign(delta) *
-        Math.min(Math.abs(delta), Math.min(50, now - previous) / 570)
-      previous = now
-      place(pos.current)
-      if (pos.current !== goal) id = requestAnimationFrame(step)
-    }
-    id = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(id)
-  }, [target])
-  const n = Math.floor(position),
-    f = position - n
-  const ease = (u: number) => {
-    const a = Math.max(0, Math.min(1, u))
-    return a * a * (3 - 2 * a)
+  const [position, place] = useState<Point>([4, 0])
+  const [visited, visit] = useState([0])
+  const goal = useRef<Point>([4, 0])
+  const pos = useRef<Point>([4, 0])
+  const held = useRef<Point | null>(null)
+  const field = useRef<HTMLDivElement>(null)
+  const frame = useRef(0)
+  const last = useRef(0)
+  const links = ['about', 'chatdb', 'trailmind', 'experience', 'education']
+  const names = [labels[0], 'ChatDB', 'TrailMind', labels[2], labels[4]]
+  function move(dx: number, dy: number) {
+    const [a, b] = pos.current
+    go(Math.round(a) + dx, Math.round(b) + dy)
   }
-  const body = n + ease(f),
-    x = 53 + 38 * body,
-    y = 129 - 6 * body - 3 * Math.sin(Math.PI * f)
-  const done = position === target * 2
+  function go(a: number, b: number) {
+    goal.current = [Math.max(0, Math.min(8, a)), Math.max(0, Math.min(8, b))]
+    if (frame.current) return
+    last.current = performance.now()
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    function tick(time: number) {
+      const p: Point = [...pos.current]
+      const axis =
+        p[0] % 1 ? 0 : p[1] % 1 ? 1 : p[1] !== goal.current[1] ? 1 : 0
+      const diff = goal.current[axis] - p[axis]
+      const step = reduced ? 1 : Math.min(time - last.current, 50) / 310
+      last.current = time
+      const edge = diff > 0 ? Math.floor(p[axis]) + 1 : Math.ceil(p[axis]) - 1
+      p[axis] =
+        Math.abs(edge - p[axis]) <= step && diff
+          ? edge
+          : p[axis] + Math.sign(diff) * Math.min(step, Math.abs(diff))
+      pos.current = p
+      place(p)
+      if (Number.isInteger(p[0]) && Number.isInteger(p[1])) {
+        const i = stations.findIndex(([u, v]) => u === p[0] && v === p[1])
+        if (i >= 0) visit((old) => (old.includes(i) ? old : [...old, i]))
+        if (held.current) {
+          const [dx, dy] = held.current
+          move(dx, dy)
+        }
+      }
+      frame.current =
+        p[0] === goal.current[0] && p[1] === goal.current[1]
+          ? 0
+          : requestAnimationFrame(tick)
+    }
+    frame.current = requestAnimationFrame(tick)
+  }
+  useEffect(() => {
+    const stop = () => {
+      held.current = null
+    }
+    window.addEventListener('blur', stop)
+    return () => {
+      cancelAnimationFrame(frame.current)
+      window.removeEventListener('blur', stop)
+    }
+  }, [])
+  const [cx, cy] = position
+  const horizontal = !!(cx % 1)
+  const n = Math.floor(horizontal ? cx : cy),
+    f = (horizontal ? cx : cy) - n
+  const ease = (v: number) => {
+    const u = Math.max(0, Math.min(1, v))
+    return u * u * (3 - 2 * u)
+  }
+  const body = n + ease(f)
+  const x = 40 * (horizontal ? body : cx),
+    y = -40 * (horizontal ? cy : body)
+  const camX = Math.max(-56, Math.min(16, x - 180)),
+    camY = y - 176
+  const here = stations.findIndex(([a, b]) => a === cx && b === cy)
+  const next = stations.findIndex((_, i) => !visited.includes(i))
+  const drag = useRef<[number, number, number, number] | null>(null)
   function limb(side: number, leg: boolean) {
     const t = ease(
-      (f - (leg ? (side > 0 ? 0.25 : 0.54) : side > 0 ? 0 : 0.36)) / 0.46,
+      (f - (leg ? (side > 0 ? 0.26 : 0.53) : side > 0 ? 0 : 0.32)) / 0.47,
     )
-    const get = leg ? ledge : grip
-    const a = get(n + (side > 0 ? 1 : 0)),
-      b = get(n + (side > 0 ? 2 : 1))
-    const endX = a[0] + (b[0] - a[0]) * t,
-      endY = a[1] + (b[1] - a[1]) * t - 10 * Math.sin(t * Math.PI)
+    const endX =
+      (horizontal ? (n + t) * 40 : x) +
+      side * 20 +
+      (horizontal ? 0 : side * 7 * Math.sin(t * Math.PI))
+    const endY =
+      (horizontal ? y : -(n + t) * 40) +
+      (leg ? 40 : -40) -
+      Math.sin(t * Math.PI) * 6
     const sx = x + side * 8,
       sy = y - (leg ? 0 : 26)
     const dx = endX - sx,
@@ -93,9 +148,97 @@ function Boulder({ zh, labels }: { zh: boolean; labels: string[] }) {
     )
   }
   return (
-    <div className="boulder">
-      <div className="wall">
-        <svg viewBox="0 0 420 190" width="100%" aria-hidden="true">
+    <div className="boulder" id="climb">
+      <div className="routeHead">
+        <b>{zh ? '攀岩探索' : 'Climb to explore'}</b>
+        <span>{visited.length} / 5</span>
+        <button
+          onClick={() => {
+            held.current = null
+            cancelAnimationFrame(frame.current)
+            frame.current = 0
+            pos.current = [4, 0]
+            place([4, 0])
+            visit([0])
+          }}
+        >
+          {zh ? '重新开始' : 'Reset'} ↻
+        </button>
+        <a href="#about">{zh ? '跳过' : 'Skip'} ↓</a>
+      </div>
+      <div
+        ref={field}
+        className="field"
+        tabIndex={0}
+        role="group"
+        aria-label={zh ? '攀岩墙，方向键移动' : 'Climbing wall, use arrow keys'}
+        onKeyDown={(e) => {
+          const d =
+            directions[e.key] ||
+            directions[
+              (
+                {
+                  w: 'ArrowUp',
+                  a: 'ArrowLeft',
+                  s: 'ArrowDown',
+                  d: 'ArrowRight',
+                } as Record<string, string>
+              )[e.key.toLowerCase()]
+            ]
+          if (d) {
+            e.preventDefault()
+            if (!e.repeat) {
+              held.current = d
+              move(...d)
+            }
+          }
+        }}
+        onKeyUp={() => (held.current = null)}
+        onBlur={() => (held.current = null)}
+        onPointerDown={(e) => {
+          e.currentTarget.focus({ preventScroll: true })
+          e.currentTarget.setPointerCapture(e.pointerId)
+          drag.current = [e.clientX, e.clientY, cx, cy]
+        }}
+        onPointerMove={(e) => {
+          if (!drag.current) return
+          const [a, b] = drag.current
+          if (Math.hypot(e.clientX - a, e.clientY - b) < 8) return
+          const scale = 360 / e.currentTarget.clientWidth
+          go(
+            Math.round(drag.current[2] + ((e.clientX - a) * scale) / 40),
+            Math.round(drag.current[3] - ((e.clientY - b) * scale) / 40),
+          )
+        }}
+        onPointerCancel={() => (drag.current = null)}
+        onPointerUp={(e) => {
+          if (!drag.current) return
+          if (
+            Math.hypot(
+              e.clientX - drag.current[0],
+              e.clientY - drag.current[1],
+            ) >= 8
+          ) {
+            drag.current = null
+            return
+          }
+          const r = e.currentTarget.getBoundingClientRect()
+          const a = camX + ((e.clientX - r.left) * 360) / r.width,
+            b = camY + ((e.clientY - r.top) * 360) / r.width
+          drag.current = null
+          const idx = stations.findIndex(
+            ([u, v]) =>
+              Math.abs(u * 40 - a) < 44 && Math.abs(-40 * v - 65 - b) < 16,
+          )
+          if (idx >= 0) go(...stations[idx])
+          else go(Math.round(a / 40), Math.round(-(b + 20) / 40))
+        }}
+      >
+        <svg
+          viewBox={[camX, camY, 360, 278].join(' ')}
+          width="100%"
+          aria-hidden="true"
+        >
           <defs>
             <pattern
               id="bolts"
@@ -122,55 +265,82 @@ function Boulder({ zh, labels }: { zh: boolean; labels: string[] }) {
               <circle r="1.5" fill="#28303e" />
             </g>
           </defs>
-          <rect width="420" height="190" fill="url(#stone)" />
-          <path
-            d="M0 0H235L0 134ZM420 92L268 190H420Z"
-            fill="#8fa1bc"
-            opacity=".12"
-          />
-          <path
-            d="M0 0L166 0 102 51ZM420 190H306L383 134Z"
-            fill="#111b2f"
-            opacity=".24"
-          />
-          <rect width="420" height="190" fill="url(#bolts)" />
-          {Array.from({ length: 10 }, (_, i) => (
-            <g key={i}>
-              <use
-                href="#hold"
-                transform={
-                  'translate(' +
-                  ledge(i) +
-                  ') rotate(' +
-                  (i % 2 ? 12 : -15) +
-                  ') scale(.68)'
-                }
-                color="#c1cfeb"
+          <rect x="-100" y="-540" width="540" height="680" fill="url(#stone)" />
+          {Array.from({ length: 6 }, (_, i) => (
+            <g key={i} transform={'translate(0 ' + (90 - i * 122) + ')'}>
+              <path
+                d="M-90 0L120 -122 400 -48 240 0Z"
+                fill="#b9cfe9"
+                opacity=".08"
               />
+              <path d="M-90 0L120 -122 42 -32Z" fill="#152438" opacity=".35" />
+              <path
+                d="M215 -100L400 -48 265 -29Z"
+                fill="#abbfd7"
+                opacity=".12"
+              />
+            </g>
+          ))}
+          <rect x="-100" y="-540" width="540" height="680" fill="url(#bolts)" />
+          <path d="M-90 70H450V130H-90Z" fill="#182534" />
+          <path d="M-90 70H450" stroke="#8596ae" strokeWidth="4" />
+          <polyline
+            points={stations.map(([a, b]) => spot(a, b).join(',')).join(' ')}
+            stroke="#ffcca5"
+            strokeDasharray="3 6"
+            strokeWidth="1.6"
+            fill="none"
+            opacity=".7"
+          />
+          {Array.from({ length: 110 }, (_, i) => {
+            const a = i % 10,
+              b = Math.floor(i / 10) - 1
+            return (
               <use
+                key={i}
                 href="#hold"
                 transform={
                   'translate(' +
-                  grip(i) +
+                  (a * 40 - 20) +
+                  ' ' +
+                  -40 * b +
                   ') rotate(' +
-                  (i % 2 ? -14 : 18) +
+                  (((i * 73) % 65) - 32) +
+                  ') scale(' +
+                  (i % 3 === 0 ? 0.68 : 0.84) +
                   ')'
                 }
-                color={i % 2 ? '#ffad82' : '#b2c9f6'}
-              />
-              <use
-                href="#hold"
-                transform={
-                  'translate(' +
-                  (20 + 42 * i) +
-                  ' ' +
-                  (i % 2 ? 112 - i * 5 : 28 + i * 16) +
-                  ') rotate(' +
-                  i * 41 +
-                  ') scale(.52)'
+                color={
+                  ['#b8caec', '#93c6bc', '#e2a68e', '#a9aaca'][
+                    (a * 5 + b * 3 + 4) % 4
+                  ]
                 }
-                color="#708090"
               />
+            )
+          })}
+          {stations.map(([a, b], i) => (
+            <g
+              key={i}
+              transform={'translate(' + a * 40 + ' ' + (-b * 40 - 65) + ')'}
+            >
+              <rect
+                x="-43"
+                y="-11"
+                width="86"
+                height="22"
+                rx="11"
+                fill={visited.includes(i) ? '#c5f0df' : '#ffccaa'}
+              />
+              <text
+                fill="#192635"
+                textAnchor="middle"
+                y="4"
+                fontSize="11"
+                fontWeight="600"
+              >
+                {visited.includes(i) ? '✓ ' : i + 1 + ' '}
+                {names[i]}
+              </text>
             </g>
           ))}
           {limb(-1, true)}
@@ -202,67 +372,46 @@ function Boulder({ zh, labels }: { zh: boolean; labels: string[] }) {
               fill="#181c26"
             />
           </g>
-          {done && target === 4 && (
-            <g className="summit">
-              {Array.from({ length: 9 }, (_, i) => (
-                <path
-                  key={i}
-                  d="M380 5v6"
-                  transform={'rotate(' + i * 40 + ' 380 24)'}
-                  stroke="#ffcf93"
-                  strokeWidth="2"
-                />
-              ))}
-            </g>
-          )}
         </svg>
-        {labels.map((l, i) => (
+      </div>
+      <div className="routeFoot">
+        <span aria-live="polite">
+          {here >= 0 ? (
+            <a href={'#' + links[here]}>{names[here]} ↗</a>
+          ) : zh ? (
+            '攀爬中'
+          ) : (
+            'Traversing'
+          )}
+        </span>
+        {next >= 0 ? (
+          <button onClick={() => go(...stations[next])}>
+            {zh ? '攀向 ' : 'Climb to '}
+            {names[next]} →
+          </button>
+        ) : (
+          <strong>{zh ? '完攀！' : 'Route complete!'}</strong>
+        )}
+      </div>
+      <div className="pad">
+        {Object.entries(directions).map(([key, d], i) => (
           <button
-            key={i}
-            aria-label={l}
-            aria-pressed={target === i}
-            title={l}
-            style={{
-              left: grip(i * 2 + 1)[0] / 4.2 + '%',
-              top: grip(i * 2 + 1)[1] / 1.9 + '%',
+            key={key}
+            aria-label={key}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId)
+              held.current = d
+              move(...d)
             }}
-            onMouseEnter={() => preview(i)}
-            onMouseLeave={() => preview(null)}
-            onClick={() => aim(i)}
+            onLostPointerCapture={() => (held.current = null)}
+            onClick={(e) => {
+              if (!e.detail) move(...d)
+            }}
           >
-            <span>{i + 1}</span>
+            {['↑', '↓', '←', '→'][i]}
           </button>
         ))}
-      </div>
-      <div className="climbBar">
-        <span>
-          {peek !== null && peek !== target
-            ? labels[peek]
-            : !done
-              ? zh
-                ? '攀爬中…'
-                : 'Climbing…'
-              : target === 4
-                ? zh
-                  ? '完攀！'
-                  : 'Top!'
-                : zh
-                  ? '点击数字岩点'
-                  : 'Tap a hold'}
-        </span>
-        <button
-          aria-label={zh ? '上一站' : 'Previous'}
-          onClick={() => aim(target ? target - 1 : 4)}
-        >
-          ←
-        </button>
-        <button
-          aria-label={zh ? '下一站' : 'Next'}
-          onClick={() => aim((target + 1) % 5)}
-        >
-          →
-        </button>
-        <a href={'#' + ids[target]}>{labels[target]} ↗</a>
+        <span>{zh ? '拖动小人 · 长按方向键' : 'Drag · Hold arrows'}</span>
       </div>
     </div>
   )
@@ -573,7 +722,10 @@ export default function Home() {
             ? '方向 · 南加州大学应用数据科学硕士'
             : 'M.S. in Applied Data Science · USC'}
         </p>
-        <Boulder zh={zh} labels={labels} />
+        <a className="play" href="#climb">
+          <Mountain size={18} />
+          {zh ? '攀岩探索' : 'Explore the wall'} ↗
+        </a>
         <nav>
           {labels.map((label, i) => (
             <a
@@ -604,6 +756,7 @@ export default function Home() {
         </div>
       </header>
       <main>
+        <Boulder zh={zh} labels={labels} />
         {labels.map((title, i) => (
           <section id={ids[i]} key={i}>
             <h3>
