@@ -12,24 +12,187 @@ import {
 import { contact, content, type Lang } from '../content'
 
 const ids = ['about', 'projects', 'experience', 'skills', 'education']
-const curves = Array.from({ length: 32 }, (_, i) => {
-  const h = i * 3
+function Sculpture({ zh }: { zh: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const [mode, set] = useState(0)
+  useEffect(() => {
+    const canvas = ref.current!,
+      ctx = canvas.getContext('2d')!
+    let frame = 0,
+      last = -100,
+      x = 0,
+      y = 0,
+      rx = 0,
+      ry = 0
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const { sin, cos, PI } = Math
+    function draw(ms: number) {
+      if (!reduce) frame = requestAnimationFrame(draw)
+      if (ms - last < 32 || canvas.getBoundingClientRect().bottom < 0) return
+      last = ms
+      rx += (x - rx) * 0.105
+      ry += (y - ry) * 0.105
+      const time = reduce ? 0 : ms * 0.00038
+      ctx.setTransform(2, 0, 0, 2, 440, 125)
+      ctx.clearRect(-220, -63, 440, 126)
+      ctx.globalCompositeOperation = 'lighter'
+      for (let i = 0; i < 44; i++) {
+        const v = (i / 44) * 2 * PI
+        ctx.beginPath()
+        for (let k = 0; k <= 210; k++) {
+          const u = (k / 210) * 2 * PI
+          const a = v + u * 3 + time
+          const r = 1 + 0.24 * cos(a) + 0.13 * sin(3 * u + time)
+          const X =
+            mode === 0
+              ? sin(u) * r
+              : mode === 1
+                ? sin(u) * cos(v)
+                : cos(u) * cos(v)
+          const Y =
+            mode === 0
+              ? sin(2 * u) * 0.67 + 0.31 * sin(a)
+              : mode === 1
+                ? cos(u)
+                : sin(3 * u + time) * 0.58 + 0.28 * sin(v)
+          const Z =
+            mode === 0
+              ? cos(u) * 0.57 + 0.2 * cos(a)
+              : mode === 1
+                ? sin(u) * sin(v)
+                : sin(u) * cos(v)
+          const angle = rx * 0.85 + 0.23 * sin(time) + 0.12
+          const depth = Z * cos(angle) - X * sin(angle)
+          const tilt = ry * 0.7 + 0.22 * cos(time)
+          const px = (X * cos(angle) + Z * sin(angle)) * (mode === 1 ? 52 : 142)
+          const py = (Y * cos(tilt) - depth * sin(tilt)) * 49
+          ctx.lineTo(px, py)
+          if (k === Math.floor((time * 45 + i * 17) % 210) && i % 3 === 0) {
+            ctx.fillStyle = '#dceaff'
+            ctx.fillRect(px - 1, py - 1, 2, 2)
+          }
+        }
+        ctx.lineWidth = 0.62
+        ctx.strokeStyle =
+          'rgba(113,174,255,' + (0.21 + 0.15 * cos(v + time)) + ')'
+        ctx.stroke()
+      }
+    }
+    function move(e: PointerEvent) {
+      const b = canvas.getBoundingClientRect()
+      x = (e.clientX - b.left) / b.width - 0.5
+      y = (e.clientY - b.top) / b.height - 0.5
+    }
+    function reset() {
+      x = y = 0
+    }
+    canvas.addEventListener('pointermove', move)
+    canvas.addEventListener('pointerleave', reset)
+    draw(0)
+    return () => {
+      cancelAnimationFrame(frame)
+      canvas.removeEventListener('pointermove', move)
+      canvas.removeEventListener('pointerleave', reset)
+    }
+  }, [mode])
   return (
-    'M-20 ' +
-    (99 + h / 3) +
-    ' C95 ' +
-    (8 + h * 1.6) +
-    ' 115 ' +
-    (195 - h) +
-    ' 220 ' +
-    (85 + h / 2) +
-    ' S320 ' +
-    (-40 + h * 2.4) +
-    ' 465 ' +
-    (112 - h / 2)
+    <button className="sculpt" onClick={() => set((mode + 1) % 3)}>
+      <canvas ref={ref} width="880" height="250" />
+      <small>
+        0{mode + 1} / 03　{zh ? '点击切换形态' : 'Switch form'} ↻
+      </small>
+    </button>
   )
-})
+}
 
+function Lab({ trail, zh }: { trail: boolean; zh: boolean }) {
+  const [value, set] = useState(trail ? 6 : 165)
+  const hotels = [
+    ['Pine House', 119],
+    ['Cedar Inn', 149],
+    ['Vista Lodge', 189],
+  ] as const
+  const matches = hotels.filter((h) => h[1] <= value)
+  const points = Array.from({ length: value * 10 + 1 }, (_, i) => [
+    i * 3.3,
+    77 -
+      i * 0.39 -
+      9 * Math.sin(i * 0.15) -
+      5 * Math.cos(i * 0.36) -
+      3 * Math.sin(i * 0.82),
+  ])
+  const last = points[points.length - 1]
+  const line = points.map((p) => p.join(',')).join(' ')
+  return (
+    <div className="lab">
+      <label>
+        {trail
+          ? zh
+            ? '徒步距离'
+            : 'Distance'
+          : zh
+            ? '每晚上限'
+            : 'Nightly budget'}
+        <strong>{trail ? value + ' km' : '$' + value}</strong>
+      </label>
+      <input
+        aria-label={trail ? 'Distance' : 'Budget'}
+        type="range"
+        min={trail ? 1 : 100}
+        max={trail ? 12 : 220}
+        step={trail ? 1 : 5}
+        value={value}
+        onChange={(e) => set(+e.target.value)}
+      />
+      {trail ? (
+        <svg
+          viewBox="0 0 400 94"
+          width="100%"
+          role="img"
+          aria-label={zh ? '模拟海拔剖面' : 'Sample elevation'}
+        >
+          <defs>
+            <linearGradient id="sky" x2="0" y2="1">
+              <stop stopColor="#9ecaff" stopOpacity=".6" />
+              <stop offset="1" stopColor="#759dee" stopOpacity=".03" />
+            </linearGradient>
+          </defs>
+          <polygon
+            points={'0,94 ' + line + ' ' + last[0] + ',94'}
+            fill="url(#sky)"
+          />
+          <polyline
+            points={line}
+            fill="none"
+            stroke="#bcd9ff"
+            strokeWidth="2"
+          />
+          <circle cx={last[0]} cy={last[1]} r="4" fill="white" />
+        </svg>
+      ) : (
+        <>
+          <code>SELECT name FROM hotels WHERE price &lt;= {value};</code>
+          {hotels.map(([name, price]) => (
+            <div
+              className="hotel"
+              key={name}
+              style={{ opacity: price <= value ? 1 : 0.42 }}
+            >
+              {name}
+              <span style={{ width: price / 2.2 + '%' }} />${price}
+            </div>
+          ))}
+        </>
+      )}
+      <small aria-live="polite">
+        {zh ? '模拟数据' : 'SAMPLE'}　/　
+        {trail
+          ? (zh ? '预计用时 ' : 'Est. ') + value * 20 + ' min'
+          : matches.length + (zh ? ' 家符合条件' : ' matches')}
+      </small>
+    </div>
+  )
+}
 function Demo({ trail, zh }: { trail: boolean; zh: boolean }) {
   const [choice, set] = useState(0)
   const options = trail
@@ -178,11 +341,7 @@ export default function Home() {
             ? '方向 · 南加州大学应用数据科学硕士'
             : 'M.S. in Applied Data Science · USC'}
         </p>
-        <svg className="wave" viewBox="0 0 440 160" aria-hidden="true">
-          {curves.map((d, i) => (
-            <path key={i} d={d} style={{ animationDelay: -i * 0.14 + 's' }} />
-          ))}
-        </svg>
+        <Sculpture zh={zh} />
         <nav>
           {labels.map((label, i) => (
             <a
@@ -244,6 +403,7 @@ export default function Home() {
                         ? '用日常语言查询旅行数据，自动生成 SQL 或 NoSQL 查询。'
                         : 'Ask travel questions in plain language and generate SQL or NoSQL queries.'}
                   </p>
+                  <Lab trail={!!j} zh={zh} />
                   <div className="tags">
                     {p.tags.map((tag) => (
                       <span key={tag}>{tag}</span>
@@ -251,7 +411,7 @@ export default function Home() {
                   </div>
                   <div className="row">
                     <button className="try" onClick={() => open(String(j))}>
-                      {zh ? '体验示例' : 'Try sample'}{' '}
+                      {zh ? '更多示例' : 'More samples'}{' '}
                       <ArrowUpRight size={16} />
                     </button>
                     {!j && (
