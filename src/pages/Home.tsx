@@ -33,6 +33,7 @@ function Boulder({ zh, labels }: { zh: boolean; labels: string[] }) {
   const goal = useRef<Point>([4, 0])
   const pos = useRef<Point>([4, 0])
   const held = useRef<Point | null>(null)
+  const [mini, minimize] = useState(false)
   const field = useRef<HTMLDivElement>(null)
   const frame = useRef(0)
   const last = useRef(0)
@@ -70,7 +71,9 @@ function Boulder({ zh, labels }: { zh: boolean; labels: string[] }) {
             drag.current = null
             const destination = document.getElementById(links[i])
             if (destination) {
-              destination.focus({ preventScroll: true })
+              if (matchMedia('(max-width:850px),(max-height:650px)').matches)
+                minimize(true)
+              field.current?.focus({ preventScroll: true })
               history.replaceState(null, '', '#' + links[i])
               destination.scrollIntoView({
                 block: 'start',
@@ -113,7 +116,7 @@ function Boulder({ zh, labels }: { zh: boolean; labels: string[] }) {
   const x = 40 * (horizontal ? body : cx),
     y = -40 * (horizontal ? cy : body)
   const camX = Math.max(-56, Math.min(16, x - 180)),
-    camY = y - 176
+    camY = y - 158
   const here = stations.findIndex(([a, b]) => a === cx && b === cy)
   const next = stations.findIndex((_, i) => !visited.includes(i))
   const drag = useRef<[number, number, number, number] | null>(null)
@@ -163,7 +166,7 @@ function Boulder({ zh, labels }: { zh: boolean; labels: string[] }) {
     )
   }
   return (
-    <div className="boulder" id="climb">
+    <div className={mini ? 'boulder mini' : 'boulder'} id="climb">
       <div className="routeHead">
         <b>{zh ? '攀岩探索' : 'Climb to explore'}</b>
         <span>{visited.length} / 5</span>
@@ -179,7 +182,13 @@ function Boulder({ zh, labels }: { zh: boolean; labels: string[] }) {
         >
           {zh ? '重新开始' : 'Reset'} ↻
         </button>
-        <a href="#about">{zh ? '跳过' : 'Skip'} ↓</a>
+        <button
+          className="fold"
+          aria-expanded={!mini}
+          onClick={() => minimize(!mini)}
+        >
+          {mini ? (zh ? '展开' : 'Expand') : zh ? '收起' : 'Hide'}
+        </button>
       </div>
       <div
         ref={field}
@@ -250,7 +259,7 @@ function Boulder({ zh, labels }: { zh: boolean; labels: string[] }) {
         }}
       >
         <svg
-          viewBox={[camX, camY, 360, 278].join(' ')}
+          viewBox={[camX, camY, 360, 236].join(' ')}
           width="100%"
           aria-hidden="true"
         >
@@ -737,10 +746,7 @@ export default function Home() {
             ? '方向 · 南加州大学应用数据科学硕士'
             : 'M.S. in Applied Data Science · USC'}
         </p>
-        <a className="play" href="#climb">
-          <Mountain size={18} />
-          {zh ? '攀岩探索' : 'Explore the wall'} ↗
-        </a>
+        <Boulder zh={zh} labels={labels} />
         <nav>
           {labels.map((label, i) => (
             <a
@@ -771,17 +777,11 @@ export default function Home() {
         </div>
       </header>
       <main>
-        <Boulder zh={zh} labels={labels} />
         {labels.map((title, i) => (
           <section id={ids[i]} key={i} tabIndex={-1}>
             <h3>
               <small>0{i + 1} /</small>
               {title}
-              {[0, 2, 4].includes(i) && (
-                <a className="resumeClimb" href="#climb">
-                  {zh ? '继续攀爬' : 'Resume climb'} ↑
-                </a>
-              )}
             </h3>
             {i === 0 && (
               <p className="intro">
@@ -798,9 +798,6 @@ export default function Home() {
                       ? '02　/　RAG · RECOMMENDATION'
                       : '01　/　NATURAL LANGUAGE → SQL'}
                   </small>
-                  <a className="resumeClimb" href="#climb">
-                    {zh ? '继续攀爬' : 'Resume climb'} ↑
-                  </a>
                   <h4>{j ? 'TrailMind' : 'ChatDB'}</h4>
                   <p>
                     {j
