@@ -828,12 +828,25 @@ function Ascent({
   // Frame the landing before takeoff so camera motion does not cancel the flight.
   const cameraStep = p >= 5 && p < 10 ? 5 + 5 * smooth((p - 5) / 2.5) : p
   const closeUp = phone && p >= 1
+  const shown = repeatStep !== null && Math.abs(p - 10) < 0.05 ? repeatStep : p
+  const row = Math.max(0, Math.min(levels - 1, Math.floor(shown)))
+  const track = mix(path[row][0], path[row + 1][0], smooth(shown - row))
   const camera = closeUp
-    ? heightAt(p) - 201
+    ? heightAt(shown) - 151
     : heightAt(cameraStep) - 580 + (215 * cameraStep) / levels
   const index = Math.max(0, Math.round(p / stepCount))
   return (
     <aside
+      style={
+        closeUp
+          ? {
+              height: 'min(29svh, 63vw)',
+              background: 'linear-gradient(transparent,#19212c 14%,#161d26)',
+            }
+          : phone
+            ? { minHeight: 'min(40svh, max(125px, 100svh - 344px))' }
+            : undefined
+      }
       className={p < 1 ? 'ascent baseScene' : 'ascent'}
       aria-label={zh ? '攀岩路线' : 'Climbing route'}
     >
@@ -848,17 +861,23 @@ function Ascent({
         style={
           closeUp
             ? {
-                width: '69%',
-                marginLeft: '31%',
+                width: '100%',
+                marginLeft: '0%',
                 transform: 'none',
                 clipPath: 'none',
                 maskImage:
-                  'linear-gradient(transparent,black 10%,black 93%,transparent),linear-gradient(90deg,transparent,black 14%)',
+                  'linear-gradient(transparent,black 13%,black 90%,transparent),linear-gradient(90deg,transparent,black 34%)',
                 maskComposite: 'intersect',
               }
             : undefined
         }
-        viewBox={'0 ' + camera + (closeUp ? ' 500 350' : ' 500 800')}
+        viewBox={
+          closeUp
+            ? [track - 252, camera, 440, 278].join(' ')
+            : phone
+              ? '18 115 460 681'
+              : '0 ' + camera + ' 500 800'
+        }
         preserveAspectRatio="xMidYMid meet"
       >
         <defs>
@@ -1027,7 +1046,7 @@ function Ascent({
           const left = centers[i] > 250
           const [x, y] = waypoint(i)
           const visible = closeUp
-            ? y - camera > 32 && y - camera < 320
+            ? y - camera > -24 && y - camera < 298
             : y - camera > 94 && y - camera < 728
           const tutorial = i === 2 && p < 1 && !tried
           const offset = (left ? -1 : 1) * (i === 2 ? 119 : 110)
@@ -1059,9 +1078,9 @@ function Ascent({
                 style={{ transform: 'translate(' + x + 'px,' + y + 'px)' }}
               >
                 <rect
-                  x={left ? -190 : -40}
+                  x={closeUp ? -40 : left ? -190 : -40}
                   y={Math.min(-32, lift - 28)}
-                  width="230"
+                  width={closeUp ? 80 : 230}
                   height={64 + Math.abs(lift)}
                   fill="transparent"
                 />
@@ -1087,7 +1106,10 @@ function Ascent({
                   />
                 )}
                 <circle cy="5" r="2.4" fill="#203b45" />
-                <g transform={`translate(${offset} ${lift})`}>
+                <g
+                  display={closeUp ? 'none' : undefined}
+                  transform={`translate(${offset} ${lift})`}
+                >
                   <text
                     y="5"
                     textAnchor="middle"
@@ -1140,16 +1162,42 @@ function Ascent({
               />
             )),
           )}
-        <Figure
-          p={repeatStep !== null && Math.abs(p - 10) < 0.05 ? repeatStep : p}
-          replay={replay}
-        />
+        <Figure p={shown} replay={replay} />
       </svg>
-      <div className="status">
+      <div
+        className="status"
+        style={
+          closeUp
+            ? { bottom: 'auto', top: '20%', gap: 6, maxWidth: '33%' }
+            : undefined
+        }
+      >
+        {closeUp && (
+          <a
+            style={{
+              background: 'transparent',
+              color: '#c2f5ea',
+              padding: 0,
+              fontSize: 'clamp(13px,3.8vw,16px)',
+              border: 0,
+            }}
+            href={'#' + stops[index]}
+          >
+            {names[index]}
+          </a>
+        )}
         {Math.abs(p - index * 5) < 0.05 &&
           index > 0 &&
           !matchMedia('(prefers-reduced-motion: reduce)').matches && (
-            <button className="replay" onClick={replayMove}>
+            <button
+              style={
+                phone
+                  ? { minHeight: 32, textAlign: 'left', lineHeight: 1.3 }
+                  : undefined
+              }
+              className="replay"
+              onClick={replayMove}
+            >
               ↻{' '}
               {zh
                 ? '重播' +
@@ -1166,11 +1214,27 @@ function Ascent({
                 : 'Replay ' + poseNames[index]}
             </button>
           )}
-        <button aria-pressed={assist} onClick={() => toggle(!assist)}>
+        <button
+          style={phone ? { display: 'none' } : undefined}
+          aria-pressed={assist}
+          onClick={() => toggle(!assist)}
+        >
           {zh ? '引导线' : 'Path'} {assist ? 'ON' : 'OFF'}
         </button>
-        <a href={'#' + stops[(index + 1) % stops.length]}>
-          {zh ? '前往 ' : 'Go to '}
+        <a
+          style={
+            phone
+              ? {
+                  fontSize: 12,
+                  minHeight: 34,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                }
+              : undefined
+          }
+          href={'#' + stops[(index + 1) % stops.length]}
+        >
+          {phone && closeUp ? '' : zh ? '前往 ' : 'Go to '}
           {names[(index + 1) % names.length]} {index === 7 ? '↑' : '↓'}
         </a>
       </div>
