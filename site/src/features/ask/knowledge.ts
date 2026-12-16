@@ -1,33 +1,9 @@
 import { revisions } from './revisions'
-export const projects = [
-  'ChatDB',
-  'TrailMind',
-  'TrailMate',
-  'Taobao',
-  'Health Dashboard',
-  'Reddit',
-  'OnHerWay',
-  'Portfolio',
-]
-const repos = [
-  'query-chatDB',
-  'trailmin',
-  'TrailMate',
-  'taobao-price-tracker',
-  'Diabetes-and-social-factors',
-  'DSCI560-lab5',
-  'HacktheWorld',
-  '-Personal-Resume-Website',
-]
+export const projects = ['ChatDB', 'TrailMind']
+const repos = ['query-chatDB', 'trailmin']
 const aliases = [
   /chat\s?db|酒店|航班|mongo|sqlite|sql|hotel|flight/i,
   /trailmind|trailmin\b|hikebot|徒步|天气|weather|wta/i,
-  /trailmate/i,
-  /taobao|tmall|淘宝|天猫|比价/i,
-  /obesity|health|diabetes|健康|肥胖/i,
-  /reddit|560|聚类|cluster|ocr/i,
-  /onherway|hacktheworld|拼图/i,
-  /portfolio|攀岩|网站|climb|动画|折膝/i,
 ]
 type Fact = [number, string, RegExp, string, string]
 const facts: Fact[] = [
@@ -74,53 +50,18 @@ const facts: Fact[] = [
     'The generation stage combines trail, date, weather and reports into JSON. A separate function writes the announcement to the chat database.',
   ],
   [
-    2,
-    'backend/app/services/planner.py#L55-L180',
-    /ollama|trailmate|规划|planner|匹配/i,
-    'TrailMate 的 planner.py 把意图提取、路线名模糊匹配、JSON 生成和公告入库拆成独立方法。',
-    'TrailMate separates intent extraction, fuzzy trail matching, JSON generation and announcement persistence into separate planner methods.',
+    0,
+    'resume',
+    /数据清洗|spark|pandas|数据量|效率|指标|metrics|cleaning|dataset|成绩|性能|performance/i,
+    '简历记录 ChatDB 用 Pandas 和 Spark 清洗、对齐超过 12,000 条旅游数据，平均查询响应时间缩短 30%。这是简历自述，代码未提供对应基准测试。',
+    'The résumé reports cleaning and aligning over 12,000 travel records with Pandas and Spark, and a 30% reduction in average query response time. These are résumé claims, not verified benchmarks.',
   ],
   [
-    3,
-    'README.md',
-    /excel|csv|价格|price|异常|历史/i,
-    '淘宝价格工具区分券后价和优惠前价，导出 Excel 快照，并把优惠后价写入 CSV。与上次相比涨跌达到 20% 时会提示。',
-    'The tracker distinguishes discounted and original prices, exports Excel snapshots and appends discounted prices to CSV. It flags changes of at least 20% since the last run.',
-  ],
-  [
-    4,
-    'README.md',
-    /地图|chart|map|可视化|visual/i,
-    '美国健康指标仪表盘结合地图和动态图表，比较各地区成人肥胖率与环境、人口等指标。相关性不能证明因果。',
-    'The US health dashboard combines maps and dynamic charts to compare adult obesity with demographic and environmental indicators across regions. Associations do not establish causation.',
-  ],
-  [
-    5,
-    'README.md',
-    /ocr|kmeans|tf-idf|文本|模型/i,
-    'Reddit 项目用 PRAW 采集数据，Tesseract 提取图片文字，SQLite 存储数据，并用 TF-IDF、Doc2Vec 与 KMeans 做文本分析和聚类检索。',
-    'The Reddit pipeline combines PRAW, Tesseract OCR and SQLite with TF-IDF, Doc2Vec and KMeans for text analysis and cluster search.',
-  ],
-  [
-    6,
-    'OnHerWay - 副本/App.tsx#L484-L630',
-    /map|社区|地图|react/i,
-    'HacktheWorld 中的 OnHerWay 前端将拼图数据传给地图组件，另有社区视图和拼图编辑弹窗。单独的 OnHerWay 仓库只有标题。',
-    'The OnHerWay implementation in HacktheWorld passes puzzle data to a map and includes a community view and a puzzle editor. The separate OnHerWay repository only has a title.',
-  ],
-  [
-    7,
-    'site/src/features/climbing/route.ts#L32-L80',
-    /route|算法|路径|路线/i,
-    '网站用 A* 在候选身体位置之间搜索，综合移动距离和长距离移动的额外代价来选择路线。',
-    'The portfolio uses A* to choose between candidate body positions, adding a penalty for longer moves to the travel distance.',
-  ],
-  [
-    7,
-    'site/src/features/climbing/Figure.tsx#L18-L170',
-    /动画|animation|折膝|姿势|motion/i,
-    '各章节对应动作计时器。人物根据动作阶段调整髋部、肩部和四肢的目标坐标，重播时重置计时。',
-    'Section-specific timing controls hip, shoulder and limb targets. Replaying restarts the animation clock.',
+    1,
+    'resume',
+    /向量|embedding|langchain|redis|检索|rag|指标|metrics|性能|performance/i,
+    '简历中，TrailMind 用向量嵌入处理 CSV、PDF 和 HTML，以 LangChain 组织数据流程，用 Redis 管理多轮会话。规划器代码中的天气仍为模拟值。',
+    'The résumé describes embeddings for CSV, PDF and HTML, LangChain pipelines and Redis for dialogue state. The linked planner still uses simulated weather.',
   ],
 ]
 export function lookup(q: string, scope: number[], zh: boolean) {
@@ -130,6 +71,9 @@ export function lookup(q: string, scope: number[], zh: boolean) {
   )
   const ids = explicit.length ? explicit : named.length ? named : scope
   const denied =
+    /taobao|淘宝|reddit|trailmate|onherway|攀岩|portfolio|dashboard|health|聚类/i.test(
+      q,
+    ) ||
     /贡献|负责|contribut|your role|salary|薪资|准确率|accuracy|团队人数|why did|why choose|为什么用|用时多久|团队分工|api key|password|精度|何时|薪水|who built|为什么选择|个人分工|绩效|密码|secret/i.test(
       q,
     )
@@ -141,6 +85,11 @@ export function lookup(q: string, scope: number[], zh: boolean) {
     ? ids.flatMap((i) =>
         match
           .filter((f) => f[0] === i)
+          .sort(
+            (a, b) =>
+              Number(b[1] === 'resume' && b[2].test(q)) -
+              Number(a[1] === 'resume' && a[2].test(q)),
+          )
           .sort((a, b) => Number(b[2].test(q)) - Number(a[2].test(q)))
           .slice(0, broad || ids.length > 1 ? 1 : 2),
       )
@@ -152,12 +101,14 @@ export function lookup(q: string, scope: number[], zh: boolean) {
       body: zh ? cn : en,
       path,
       url:
-        'https://github.com/Queenie-Xf/' +
-        repos[i] +
-        '/blob/' +
-        revisions[repos[i]] +
-        '/' +
-        path,
+        path === 'resume'
+          ? 'resume-' + (zh ? 'zh' : 'en') + '.pdf'
+          : 'https://github.com/Queenie-Xf/' +
+            repos[i] +
+            '/blob/' +
+            revisions[repos[i]] +
+            '/' +
+            path,
     })),
   }
 }

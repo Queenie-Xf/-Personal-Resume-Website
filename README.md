@@ -8,7 +8,7 @@ I build AI tools that help people ask questions about data and make plans togeth
 
 Open **Ask Xiang** or start from a project dialog. Try “Compare ChatDB and TrailMind”, then “Does TrailMind use live weather?” Each result links to a public repository at a specific revision.
 
-The default search matches bilingual keywords against [curated notes](site/src/features/ask/knowledge.ts). It keeps the project in scope for follow-ups. The notes cover selected implementations, not an exhaustive code index. To update a citation, review the source and change the [revision](site/src/features/ask/revisions.ts) and line range together.
+The search covers only ChatDB and TrailMind. It matches bilingual keywords against [curated notes](site/src/features/ask/knowledge.ts). It keeps the project in scope for follow-ups. The notes cover selected implementations, not an exhaustive code index. To update a citation, review the source and change the [revision](site/src/features/ask/revisions.ts) and line range together.
 
 Visitors with WebGPU can opt into **Qwen3 0.6B** summaries via WebLLM. This loads the runtime and several hundred MB of model assets on demand. Inference runs on the visitor’s device. No API key is required. If loading fails, the source notes remain available. Check generated text against the citations.
 
@@ -65,3 +65,7 @@ npm run preview
 Before publishing, check both languages, open both project dialogs, test the sliders and follow the route through Contact on a narrow screen.
 
 A push to `main` triggers the [GitHub Pages workflow](.github/workflows/deploy.yml). It builds with `SITE_BASE_PATH=/-Personal-Resume-Website/` and publishes `site/dist/`. For a domain served from its root, leave `SITE_BASE_PATH` unset.
+
+## Optional cloud answers
+
+From `site/`, run `npx wrangler login` and `npx wrangler deploy` on a Cloudflare Workers Free account. The configuration binds Workers AI and a per-IP rate limiter. No API key belongs in the browser. Set the GitHub Actions repository variable `VITE_ASK_ENDPOINT` to the deployed HTTPS URL ending in `/ask` and rerun Pages. The Worker accepts the portfolio origin and uses its own copy of the project notes. Redeploy it when notes change. Without this variable, the site uses source search and optional local inference.

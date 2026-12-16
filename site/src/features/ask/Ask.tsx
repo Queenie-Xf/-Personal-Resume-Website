@@ -8,6 +8,7 @@ type Turn = {
   items: ReturnType<typeof lookup>['items']
   summary: string
 }
+const endpoint = import.meta.env.VITE_ASK_ENDPOINT || ''
 let engine: MLCEngine | undefined
 async function getModel(
   status: (s: string) => void,
@@ -52,7 +53,7 @@ export function Ask({ zh, initial }: { zh: boolean; initial: number }) {
           ]
         : [
             t('比较 ChatDB 和 TrailMind', 'Compare ChatDB and TrailMind'),
-            t('攀岩路线算法', 'Climbing route algorithm'),
+            t('TrailMind 怎么处理天气？', 'How does TrailMind handle weather?'),
           ]
   async function send(q: string) {
     if (!q.trim() || busy) return
@@ -65,7 +66,29 @@ export function Ask({ zh, initial }: { zh: boolean; initial: number }) {
     requestAnimationFrame(() =>
       thread.current?.lastElementChild?.scrollIntoView({ block: 'nearest' }),
     )
-    if (!local || !items.length) return
+    if (!items.length) return
+    if (endpoint && !local) {
+      warn(false)
+      status(t('正在查阅资料…', 'Reading sources…'))
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ q, ids, zh, previous: prior.at(-1)?.q || '' }),
+          signal: AbortSignal.timeout(22000),
+        })
+        if (!response.ok) throw Error()
+        const { answer } = await response.json()
+        if (!answer) throw Error()
+        set([...prior, { ...turn, summary: answer }])
+      } catch {
+        warn(true)
+      } finally {
+        status('')
+      }
+      return
+    }
+    if (!local) return
     status(t('正在整理…', 'Reading sources…'))
     try {
       const model = await getModel(status, t)
@@ -150,8 +173,17 @@ export function Ask({ zh, initial }: { zh: boolean; initial: number }) {
             {items.map((x) => (
               <div key={x.url}>
                 {!summary && <p>{x.body}</p>}
-                <a href={x.url} target="_blank" rel="noreferrer">
-                  {projects[x.i]} · {x.path.split('/').pop()} ↗
+                <a
+                  href={
+                    x.path === 'resume'
+                      ? import.meta.env.BASE_URL + x.url
+                      : x.url
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {projects[x.i]} ·{' '}
+                  {x.path === 'resume' ? x.url : x.path.split('/').pop()} ↗
                 </a>
               </div>
             ))}
@@ -185,7 +217,12 @@ export function Ask({ zh, initial }: { zh: boolean; initial: number }) {
                   '本地 AI 摘要可能出错，请核对来源。',
                   'Check AI summaries against the sources.',
                 )
-              : t('当前使用资料检索', 'Source search active'))}
+              : endpoint
+                ? t(
+                    '由 Cloudflare Qwen 处理本次和上次提问，请勿输入隐私信息。',
+                    'Cloudflare Qwen receives this and the previous question. Avoid personal data.',
+                  )
+                : t('当前使用资料检索', 'Source search active'))}
       </small>
       {'gpu' in navigator && (
         <label>

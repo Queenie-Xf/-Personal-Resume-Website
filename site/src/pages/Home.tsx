@@ -257,11 +257,14 @@ export default function Home() {
                           {zh ? '更多示例' : 'More samples'}{' '}
                           <ArrowUpRight size={16} />
                         </button>
-                        {!j && (
-                          <a href={contact.githubUrl + '/query-chatDB'}>
-                            GitHub ↗
-                          </a>
-                        )}
+                        <a
+                          href={
+                            contact.githubUrl +
+                            (j ? '/trailmin' : '/query-chatDB')
+                          }
+                        >
+                          GitHub ↗
+                        </a>
                       </div>
                       <details>
                         <summary>
