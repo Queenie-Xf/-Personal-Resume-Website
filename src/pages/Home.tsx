@@ -136,6 +136,14 @@ const paddles: Point[] = [
   [270, -478],
   [214, -515],
 ]
+// Trace the contact sequence, including the launch edge and redirects.
+const linePoints = [waypoint(0),setup[1],waypoint(1),[232,315],waypoint(2),setup[3],waypoint(3),setup[4],waypoint(4),waypoint(5),grasp(29,1,false),...paddles,waypoint(6),waypoint(7)]
+const beta = linePoints.map(([x,y],i)=>{
+ if(!i)return 'M'+x+' '+y
+ const [a,b]=linePoints[i-1]
+ const mid=(y+b)/2
+ return 'C'+[a,mid,x,mid,x,y].join(' ')
+}).join(' ')
 // Orthographic, depth-tested renderer. Local coordinates use +z toward the viewer.
 type Vec = [number, number, number]
 type Bone = {
@@ -866,12 +874,11 @@ function Ascent({
           </g>
         ))}
         {assist && (
-          <polyline
-            points={path.map((v) => v.join(',')).join(' ')}
+          <path d={beta}
             stroke="#83cfc6"
             opacity=".68"
             strokeWidth="1.6"
-            strokeDasharray="4 7"
+            strokeDasharray="2 7" strokeLinecap="round"
             fill="none"
             className="trace"
           />
@@ -880,20 +887,6 @@ function Ascent({
           ([, y], i) =>
             Math.abs(y - camera - 400) < 600 && (
               <g key={i}>
-                <use
-                  href="#rock"
-                  fill="url(#blue)"
-                  transform={
-                    'translate(' +
-                    (i % 2 ? 72 : 440) +
-                    ' ' +
-                    (y + 7) +
-                    ') rotate(' +
-                    i * 53 +
-                    ') scale(.6)'
-                  }
-                  opacity=".45"
-                />
                 {[-1, 1].map((side) =>
                   [false, true].map((foot) => {
                     const [a, b] = grasp(i, side, foot)
@@ -924,10 +917,10 @@ function Ascent({
                           ') rotate(' +
                           (((i * 23) % 60) - 30) +
                           ') scale(' +
-                          (near ? 0.86 : 0.56) +
+                          (foot ? 0.56 : near ? 0.82 : 0.62) +
                           ')'
                         }
-                        opacity={near ? 1 : 0.48}
+                        opacity={near ? .94 : .32}
                       />
                     )
                   }),
@@ -1062,7 +1055,7 @@ function Ascent({
           </button>
         )}
         <button aria-pressed={assist} onClick={() => toggle(!assist)}>
-          A* {zh ? '引导线' : 'Path'} {assist ? 'ON' : 'OFF'}
+          {zh ? '引导线' : 'Path'} {assist ? 'ON' : 'OFF'}
         </button>
         <a href={'#' + stops[(index + 1) % stops.length]}>
           {zh ? '前往 ' : 'Go to '}
