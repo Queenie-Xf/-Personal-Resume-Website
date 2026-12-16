@@ -33,10 +33,12 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund --registry=https://registry.npmjs.org
+        working-directory: site
+        run: npm ci --no-audit --no-fund --registry=https://registry.npmjs.org
 
       - name: Build
-        run: SITE_BASE_PATH=/resume/ npm run build
+        working-directory: site
+        run: SITE_BASE_PATH="/${GITHUB_REPOSITORY#*/}/" npm run build
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -44,7 +46,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: site/dist
 
       - name: Deploy
         id: deployment
