@@ -711,6 +711,7 @@ function Ascent({
     task.current = requestAnimationFrame(step)
   }
   const [p, set] = useState(0)
+  const [phone, setPhone] = useState(() => window.innerWidth <= 650)
   const [assist, toggle] = useState(true)
   const names = zh
     ? [
@@ -757,6 +758,7 @@ function Ascent({
       frame = current === goal ? 0 : requestAnimationFrame(animate)
     }
     function sync() {
+      setPhone(innerWidth <= 650)
       const max = document.documentElement.scrollHeight - innerHeight
       const offsets = stops.map((s, i) =>
         i === 0
@@ -772,13 +774,15 @@ function Ascent({
       )
       let i = 0
       while (i < offsets.length - 2 && scrollY >= offsets[i + 1]) i++
-      const fraction =
-        (scrollY - offsets[i]) / Math.max(1, offsets[i + 1] - offsets[i])
-      goal = (i + Math.max(0, Math.min(1, fraction))) * stepCount
+      // Give each pose a reading zone on both sides of its anchor.
+      // Interpolate only in the gap, so small swipes don't restart a move.
+      const span = Math.max(1, offsets[i + 1] - offsets[i])
+      const after = i === 0 ? 0 : Math.min(span * 0.32, innerHeight * 0.3)
+      const before = Math.min(span * 0.42, innerHeight * 0.36)
+      const progress = (scrollY - offsets[i] - after) / (span - after - before)
+      goal = (i + Math.max(0, Math.min(1, progress))) * stepCount
       if (i === 0 && scrollY > 0)
         goal = Math.max(goal, Math.min(1, scrollY / 95))
-      if (Math.abs(goal - Math.round(goal / stepCount) * stepCount) < 0.15)
-        goal = Math.round(goal / stepCount) * stepCount
       if (!frame) {
         then = performance.now()
         frame = requestAnimationFrame(animate)
@@ -823,7 +827,10 @@ function Ascent({
   }, [])
   // Frame the landing before takeoff so camera motion does not cancel the flight.
   const cameraStep = p >= 5 && p < 10 ? 5 + 5 * smooth((p - 5) / 2.5) : p
-  const camera = heightAt(cameraStep) - 580 + (215 * cameraStep) / levels
+  const closeUp = phone && p >= 1
+  const camera = closeUp
+    ? heightAt(p) - 201
+    : heightAt(cameraStep) - 580 + (215 * cameraStep) / levels
   const index = Math.max(0, Math.round(p / stepCount))
   return (
     <aside
@@ -838,7 +845,20 @@ function Ascent({
       </div>
       <svg
         className="mount"
-        viewBox={'0 ' + camera + ' 500 800'}
+        style={
+          closeUp
+            ? {
+                width: '69%',
+                marginLeft: '31%',
+                transform: 'none',
+                clipPath: 'none',
+                maskImage:
+                  'linear-gradient(transparent,black 10%,black 93%,transparent),linear-gradient(90deg,transparent,black 14%)',
+                maskComposite: 'intersect',
+              }
+            : undefined
+        }
+        viewBox={'0 ' + camera + (closeUp ? ' 500 350' : ' 500 800')}
         preserveAspectRatio="xMidYMid meet"
       >
         <defs>
@@ -1006,7 +1026,9 @@ function Ascent({
         {stops.map((id, i) => {
           const left = centers[i] > 250
           const [x, y] = waypoint(i)
-          const visible = y - camera > 94 && y - camera < 728
+          const visible = closeUp
+            ? y - camera > 32 && y - camera < 320
+            : y - camera > 94 && y - camera < 728
           const tutorial = i === 2 && p < 1 && !tried
           const offset = (left ? -1 : 1) * (i === 2 ? 119 : 110)
           const lift = index === i ? -44 : i < index ? 53 : 0
