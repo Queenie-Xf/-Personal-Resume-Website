@@ -30,7 +30,7 @@ const heightAt = (i: number) => 620 - 34 * i
 const distance = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1])
 // Each row offers two possible stances. Named waypoints must be visited.
 const rows = Array.from({ length: levels + 1 }, (_, i) => {
-  if (i === 29) return [[246, heightAt(29)] as Point]
+  if (i === 29) return [[278, heightAt(29)] as Point]
   if (i >= 6 && i <= 10) return [[i === 6 ? 275 : 232, heightAt(i)] as Point]
   const k = Math.floor(i / stepCount),
     u = (i % stepCount) / stepCount
@@ -59,7 +59,7 @@ function plan(start: number, finish: number) {
     const row = (620 - p[1]) / 34 + 1
     for (const q of rows[row]) {
       const reach = distance(p, q)
-      if (reach > 58) continue
+      if (reach > (row === 30 ? 84 : 58)) continue
       const next = cost.get(p)! + reach + Math.max(0, reach - 43) * 2
       if (next < (cost.get(q) ?? Infinity)) {
         cost.set(q, next)
@@ -84,9 +84,9 @@ function grasp(row: number, side: number, foot: boolean): Point {
   if (row === 15 && foot && side < 0) return [275, 183]
   if (row === 20 && !foot && side === 1) return [209, -104]
   if (row === 20 && foot) return side < 0 ? [108, -80] : [207, 7]
-  if(row===35 && !foot)return side>0?[309,-629]:[239,-639]
-  if(row===35 && foot)return side>0?[321,-508]:[256,-518]
-  if (row === 29) return [278 + side * (foot ? 33 : 27), foot ? -344 : -452]
+  if (row === 35 && !foot) return side > 0 ? [309, -629] : [239, -639]
+  if (row === 35 && foot) return side > 0 ? [321, -508] : [256, -518]
+  if (row === 29) return [278 + side * (foot ? 33 : 27), foot ? -312 : -452]
   if (row === 30 && foot && side === 1) return [247, heightAt(row) + 56]
 
   if (
@@ -110,14 +110,14 @@ const waypoint = (i: number): Point => [
   heightAt(i * stepCount) - 95,
 ]
 const grips = [
-'M-23 3Q-14-16 5-13Q25-10 22 5L8 13L-17 11Z',
-'M-10 21Q-19 12-8-12Q2-29 14-17L8 9Q4 24-10 21Z',
-'M-34 1Q-32-15-16-10Q0-5 21-13Q38-15 33 4L19 12H-23Z',
-'M-26-2Q-5-23 20-12L26-4Q4-5-3 15L-16 12Z',
-'M-17-13L3-20L18-5L8 13L-15 16L-21 6Z',
-'M-19 7Q-24-18 3-20Q25-19 19 5Q13 18-6 15Z',
-'M-32 6L19-16Q34-18 30-5L-9 14Q-28 22-32 6Z',
-'M-39-4Q-33-22-11-14Q0-9 14-17Q39-22 38-2L26 12Q0 22-28 11Z',
+  'M-23 3Q-14-16 5-13Q25-10 22 5L8 13L-17 11Z',
+  'M-10 21Q-19 12-8-12Q2-29 14-17L8 9Q4 24-10 21Z',
+  'M-34 1Q-32-15-16-10Q0-5 21-13Q38-15 33 4L19 12H-23Z',
+  'M-26-2Q-5-23 20-12L26-4Q4-5-3 15L-16 12Z',
+  'M-17-13L3-20L18-5L8 13L-15 16L-21 6Z',
+  'M-19 7Q-24-18 3-20Q25-19 19 5Q13 18-6 15Z',
+  'M-32 6L19-16Q34-18 30-5L-9 14Q-28 22-32 6Z',
+  'M-39-4Q-33-22-11-14Q0-9 14-17Q39-22 38-2L26 12Q0 22-28 11Z',
 ]
 const poseNames = [
   'Chalk up',
@@ -135,17 +135,34 @@ const setup: Record<number, Point> = {
   4: [149, -95],
 }
 const paddles: Point[] = [
-  [240, -458],
-  [211, -474],
+  [226, -472],
+  [202, -487],
 ]
 // Trace the contact sequence, including the launch edge and redirects.
-const linePoints = [waypoint(0),setup[1],waypoint(1),[232,315],waypoint(2),setup[3],waypoint(3),setup[4],waypoint(4),waypoint(5),grasp(29,1,false),...paddles,waypoint(6),waypoint(7)]
-const beta = linePoints.map(([x,y],i)=>{
- if(!i)return 'M'+x+' '+y
- const [a,b]=linePoints[i-1]
- const mid=(y+b)/2
- return 'C'+[a,mid,x,mid,x,y].join(' ')
-}).join(' ')
+const linePoints = [
+  waypoint(0),
+  setup[1],
+  waypoint(1),
+  [232, 315],
+  waypoint(2),
+  setup[3],
+  waypoint(3),
+  setup[4],
+  waypoint(4),
+  waypoint(5),
+  grasp(29, 1, false),
+  ...paddles,
+  waypoint(6),
+  waypoint(7),
+]
+const beta = linePoints
+  .map(([x, y], i) => {
+    if (!i) return 'M' + x + ' ' + y
+    const [a, b] = linePoints[i - 1]
+    const mid = (y + b) / 2
+    return 'C' + [a, mid, x, mid, x, y].join(' ')
+  })
+  .join(' ')
 // Orthographic, depth-tested renderer. Local coordinates use +z toward the viewer.
 type Vec = [number, number, number]
 type Bone = {
@@ -393,10 +410,10 @@ function Figure({ p, replay }: { p: number; replay: number }) {
   const loadP = envelope(u, 0.05, 0.45, 0.5, 0.82)
   const flyP = envelope(u, 0.62, 0.82, 1.73, 2.34)
   const shift = 1 - smooth((u - 0.42) / 1.21)
-  const top = station===7 ? smooth(p-34) : 0
-  const stand = smooth((beat-.32)/.72)
-  const match = smooth((beat-1.23)/.65)
-  const absorb = envelope(beat,.94,1.2,1.26,1.68)
+  const top = station === 7 ? smooth(p - 34) : 0
+  const stand = smooth((beat - 0.32) / 0.72)
+  const match = smooth((beat - 1.23) / 0.65)
+  const absorb = envelope(beat, 0.94, 1.2, 1.26, 1.68)
   // The gripping hand stays in world space. Project shoulders and hips
   // separately around a vertical axis; the pelvis follows the shoulders.
   const lock = station === 5 ? weight * envelope(beat, 0, 0.62, 2.58, 3.28) : 0
@@ -433,15 +450,16 @@ function Figure({ p, replay }: { p: number; replay: number }) {
             turn * dir * 15 -
             flag * dir * 24 +
             -pull * 25 +
-            4 * breathe + top*(22*stand+10*match),
+            4 * breathe +
+            top * (22 * stand + 10 * match),
           anchor[0] - 15 * Math.cos(yaw) + 8 * Math.sin(pelvis),
           lock,
         )
   const y = paddle
     ? heightAt(30) +
       34 * shift +
-      16 * loadP -
-      16 * flyP +
+      16 * loadP +
+      6 * flyP +
       13 * envelope(u, 1.72, 1.93, 2.03, 2.45)
     : jumping
       ? rise
@@ -450,7 +468,8 @@ function Figure({ p, replay }: { p: number; replay: number }) {
             4 * Math.sin(f * Math.PI * 2) +
             turn * 7 -
             pull * 13 +
-            bounce * 10 + top*(18*(1-stand)+9*absorb-8*stand) -
+            bounce * 10 +
+            top * (11 + 15 * (1 - stand) + 8 * absorb - 6 * match) -
             4 * breathe,
           anchor[1] + 78 + 3 * Math.cos(yaw),
           lock,
@@ -460,7 +479,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
       turn * dir * 17 +
       flag * dir * 20 -
       pull * 16 -
-      flyP * 19) *
+      flyP * 10) *
       (1 - lock) +
     depth * 6
   const shoulderAngle = yaw + turn * 0.87 + flag * 0.58 - pull * 0.48
@@ -507,17 +526,23 @@ function Figure({ p, replay }: { p: number; replay: number }) {
         // Alternate palms. Release the first rail as the second takes load.
         const first = side < 0
         const tap = paddles[first ? 0 : 1]
-        const hit = first ? .79 : 1.11
-        const touch = smooth((u - (first ? .42 : .70))/(first ? .37 : .41))
-        const leave = smooth((u-hit-.085)/(first ? .53 : .63))
-        ex = mix(mix(start[0],tap[0],touch),end[0],leave)
-        ey = mix(mix(start[1],tap[1],touch),end[1],leave)-10*Math.sin(Math.PI*leave)
+        const hit = first ? 0.79 : 1.11
+        const touch = smooth((u - (first ? 0.42 : 0.7)) / (first ? 0.37 : 0.41))
+        const leave = smooth((u - hit - 0.085) / (first ? 0.53 : 0.63))
+        ex = mix(mix(start[0], tap[0], touch), end[0], leave)
+        ey =
+          mix(mix(start[1], tap[1], touch), end[1], leave) -
+          10 * Math.sin(Math.PI * leave)
       }
     }
-    if(top && !foot){
-      const r=side>0?smooth((beat-.46)/.58):match
-      const source=side>0?[309,-629]:[239,-639]
-      reach(mix(source[0],320+side*14,r),mix(source[1],-665,r)-9*Math.sin(Math.PI*r),top)
+    if (top && !foot) {
+      const r = side > 0 ? smooth((beat - 0.46) / 0.58) : match
+      const source = grasp(35, side, false)
+      reach(
+        mix(source[0], 320 + side * 14, r),
+        mix(source[1], -665, r) - 9 * Math.sin(Math.PI * r),
+        top,
+      )
     }
     if (!foot && side === dir && setup[station] && p <= station * 5) {
       const source = setup[station]
@@ -887,11 +912,13 @@ function Ascent({
           </g>
         ))}
         {assist && (
-          <path d={beta}
+          <path
+            d={beta}
             stroke="#83cfc6"
             opacity=".68"
             strokeWidth="1.6"
-            strokeDasharray="2 7" strokeLinecap="round"
+            strokeDasharray="2 7"
+            strokeLinecap="round"
             fill="none"
             className="trace"
           />
@@ -908,7 +935,8 @@ function Ascent({
                       i === 9 ||
                       (!foot &&
                         i % stepCount === 0 &&
-                        (i === 10 || (i!==35 && side === direction(i / stepCount))))
+                        (i === 10 ||
+                          (i !== 35 && side === direction(i / stepCount))))
                     )
                       return null
                     const near =
@@ -933,7 +961,7 @@ function Ascent({
                           (foot ? 0.56 : near ? 0.82 : 0.62) +
                           ')'
                         }
-                        opacity={near ? .94 : .32}
+                        opacity={near ? 0.86 : 0.22}
                       />
                     )
                   }),
@@ -964,9 +992,13 @@ function Ascent({
             <use
               href="#rock"
               fill="url(#blue)"
-              transform="rotate(-20) scale(1.1 .85)"
+              transform={
+                j === 0
+                  ? 'rotate(-32) scale(1.02 .66)'
+                  : 'rotate(16) scale(.88 .68)'
+              }
             />
-            <text x="23" y="3" fontSize="13" fill="#bbd2eb">
+            <text x={j === 0 ? 24 : -29} y="3" fontSize="13" fill="#bbd2eb">
               {j + 1}
             </text>
           </g>
@@ -976,7 +1008,8 @@ function Ascent({
           const [x, y] = waypoint(i)
           const visible = y - camera > 94 && y - camera < 728
           const tutorial = i === 2 && p < 1 && !tried
-          const offset = (left ? -1 : 1) * (i === 2 ? 111 : 98)
+          const offset = (left ? -1 : 1) * (i === 2 ? 119 : 110)
+          const lift = index === i ? -44 : i < index ? 53 : 0
           return (
             visible && (
               <a
@@ -1004,21 +1037,62 @@ function Ascent({
                 style={{ transform: 'translate(' + x + 'px,' + y + 'px)' }}
               >
                 <rect
-                  x={left ? -176 : -36}
-                  y="-42"
-                  width="212"
-                  height="84"
+                  x={left ? -190 : -40}
+                  y={Math.min(-32, lift - 28)}
+                  width="230"
+                  height={64 + Math.abs(lift)}
                   fill="transparent"
                 />
-                <path d={grips[i]} transform="translate(3 7)" fill="#0e1b27" opacity=".75"/>
-                <path d={grips[i]} fill="url(#jade)" stroke="#adebdc" strokeWidth=".9"/>
-                {i===5 && <ellipse cy="-5" rx="10" ry="6" fill="#254552" stroke="#82dccc"/>}
-                <circle cy="5" r="2.4" fill="#203b45"/>
-                <g transform={`translate(${offset} ${index===i?-39:i<index?49:0})`}>
-                  <text y="5" textAnchor="middle" fontSize="17" fontWeight="600" style={{paintOrder:'stroke',stroke:'#1c2735',strokeWidth:5}}>
-                    <tspan fill={index===i||preview===i||tutorial?'#88f7dd':'#e0edf6'}>{names[i]} {index===i?'':'↗'}</tspan>
+                <path
+                  d={grips[i]}
+                  transform="translate(3 7)"
+                  fill="#0e1b27"
+                  opacity=".75"
+                />
+                <path
+                  d={grips[i]}
+                  fill="url(#jade)"
+                  stroke="#adebdc"
+                  strokeWidth=".9"
+                />
+                {i === 5 && (
+                  <ellipse
+                    cy="-5"
+                    rx="10"
+                    ry="6"
+                    fill="#254552"
+                    stroke="#82dccc"
+                  />
+                )}
+                <circle cy="5" r="2.4" fill="#203b45" />
+                <g transform={`translate(${offset} ${lift})`}>
+                  <text
+                    y="5"
+                    textAnchor="middle"
+                    fontSize="18"
+                    fontWeight="600"
+                    style={{
+                      paintOrder: 'stroke',
+                      stroke: '#1c2735',
+                      strokeWidth: 6,
+                    }}
+                  >
+                    <tspan
+                      fill={
+                        index === i || preview === i || tutorial
+                          ? '#88f7dd'
+                          : '#e0edf6'
+                      }
+                    >
+                      {names[i]} {index === i ? '' : '↗'}
+                    </tspan>
                   </text>
-                  <path d="M-22 14H22" stroke="#80ead0" strokeWidth="2" opacity={index===i||preview===i?1:0}/>
+                  <path
+                    d="M-22 14H22"
+                    stroke="#80ead0"
+                    strokeWidth="2"
+                    opacity={index === i || preview === i ? 1 : 0}
+                  />
                 </g>
               </a>
             )
@@ -1050,23 +1124,26 @@ function Ascent({
         />
       </svg>
       <div className="status">
-        {Math.abs(p - index * 5) < 0.05 && index > 0 && (
-          <button className="replay" onClick={replayMove}>
-            ↻{' '}
-            {zh
-              ? '重播' +
-                [
-                  '',
-                  '折膝',
-                  '双手飞跃',
-                  '背旗',
-                  '脚跟钩挂',
-                  '单手转体',
-                  '连续拍点','并手完攀',
-                ][index]
-              : 'Replay '+poseNames[index]}
-          </button>
-        )}
+        {Math.abs(p - index * 5) < 0.05 &&
+          index > 0 &&
+          !matchMedia('(prefers-reduced-motion: reduce)').matches && (
+            <button className="replay" onClick={replayMove}>
+              ↻{' '}
+              {zh
+                ? '重播' +
+                  [
+                    '',
+                    '折膝',
+                    '双手飞跃',
+                    '背旗',
+                    '脚跟钩挂',
+                    '单手转体',
+                    '连续拍点',
+                    '并手完攀',
+                  ][index]
+                : 'Replay ' + poseNames[index]}
+            </button>
+          )}
         <button aria-pressed={assist} onClick={() => toggle(!assist)}>
           {zh ? '引导线' : 'Path'} {assist ? 'ON' : 'OFF'}
         </button>
