@@ -38,7 +38,7 @@ jobs:
 
       - name: Build
         env:
-          VITE_ASK_ENDPOINT: ${{ vars.VITE_ASK_ENDPOINT }}
+          VITE_ASK_ENDPOINT: ${{ vars.VITE_ASK_ENDPOINT || 'https://ask-xiang.fxqueenie07.workers.dev/ask' }}
         working-directory: site
         run: SITE_BASE_PATH="/${GITHUB_REPOSITORY#*/}/" npm run build
 
