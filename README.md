@@ -4,6 +4,14 @@
 
 I build AI tools that help people ask questions about data and make plans together. This bilingual portfolio brings two of those projects into the browser and uses a bouldering route to navigate my work.
 
+## Ask Xiang
+
+Open **Ask Xiang** or start from a project dialog. Try “Compare ChatDB and TrailMind”, then “Does TrailMind use live weather?” Each result links to a public repository at a specific revision.
+
+The default search matches bilingual keywords against [curated notes](site/src/features/ask/knowledge.ts). It keeps the project in scope for follow-ups. The notes cover selected implementations, not an exhaustive code index. To update a citation, review the source and change the [revision](site/src/features/ask/revisions.ts) and line range together.
+
+Visitors with WebGPU can opt into **Qwen3 0.6B** summaries via WebLLM. This loads the runtime and several hundred MB of model assets on demand. Inference runs on the visitor’s device. No API key is required. If loading fails, the source notes remain available. Check generated text against the citations.
+
 ## Try it
 
 - **[ChatDB](https://queenie-xf.github.io/-Personal-Resume-Website/#chatdb)** — Open the project title and adjust the nightly budget. Watch the SQL condition, price chart and matching hotels change together.

@@ -1,0 +1,65 @@
+dialog:has(.projectAsk) {
+  width: min(92vw, 600px);
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+.projectAsk {
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.projectAsk :is(select, input:not([type='checkbox'])) {
+  background: #111b25;
+  color: #e3edf8;
+  border: 1px solid #536776;
+  border-radius: 9px;
+  padding: 10px;
+  font-size: 16px;
+  min-width: 0;
+}
+.projectAsk form,
+.askExamples {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0;
+  align-items: center;
+}
+.projectAsk form input {
+  flex: 1;
+}
+.projectAsk form button {
+  background: #85e3d0;
+  color: #15232e;
+  border-radius: 9px;
+  padding: 10px;
+}
+.askExamples {
+  flex-wrap: wrap;
+}
+.askExamples button,
+.askThread a {
+  color: #94e7d5;
+  font-size: 13px;
+  text-align: left;
+}
+.askThread {
+  max-height: 34dvh;
+  overflow: auto;
+}
+.askThread article {
+  border-top: 1px solid #384553;
+  padding: 14px 0;
+}
+.askThread strong {
+  color: #eff5ff;
+}
+.askThread p {
+  margin: 9px 0;
+}
+.projectAsk label,
+.projectAsk small {
+  display: block;
+  font-size: 12px;
+  color: #adc0d5;
+  margin-top: 8px;
+}

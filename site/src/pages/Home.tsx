@@ -1,3 +1,4 @@
+import { Ask } from '../features/ask/Ask'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
@@ -22,7 +23,7 @@ export default function Home() {
   const [preview, focus] = useState(-1)
   const [active, mark] = useState(0)
   const [panel, show] = useState('ask')
-  const [answer, ask] = useState(-1)
+  const [session, restart] = useState(0)
   const dialog = useRef<HTMLDialogElement>(null)
   const labels = [
     zh ? '关于我' : 'About',
@@ -33,7 +34,7 @@ export default function Home() {
   ]
   const open = (name: string) => {
     show(name)
-    ask(-1)
+    restart((v) => v + 1)
     dialog.current?.showModal()
   }
   useEffect(() => {
@@ -59,16 +60,6 @@ export default function Home() {
     window.addEventListener('scroll', scroll)
     return () => window.removeEventListener('scroll', scroll)
   }, [])
-  const questions = zh
-    ? ['做过哪些 AI 项目？', '如何应用 RAG？', '怎样联系你？']
-    : ['AI projects?', 'How have you used RAG?', 'Get in touch?']
-  const answers = [
-    zh
-      ? '我用 ChatDB 将自然语言转换为数据库查询，用 TrailMind 根据对话推荐徒步路线。'
-      : 'I built natural language database queries in ChatDB and conversational trail recommendations in TrailMind.',
-    t.projects.items[1].highlights[1].text,
-    contact.email,
-  ]
   return (
     <div
       className="site"
@@ -252,6 +243,10 @@ export default function Home() {
                             : 'Ask travel questions in plain language and generate SQL or NoSQL queries.'}
                       </p>
                       <Lab trail={!!j} zh={zh} />
+                      <button className="try" onClick={() => open('ask' + j)}>
+                        <Sparkles size={15} />
+                        {zh ? '问问这个项目' : 'Ask about this project'}
+                      </button>
                       <div className="tags">
                         {p.tags.map((tag) => (
                           <span key={tag}>{tag}</span>
@@ -360,7 +355,7 @@ export default function Home() {
             <X />
           </button>
           <h4 id="dialog-title">
-            {panel === 'ask'
+            {panel.startsWith('ask')
               ? 'Ask Xiang'
               : panel === 'secret'
                 ? 'Beyond work'
@@ -368,20 +363,12 @@ export default function Home() {
                   ? 'ChatDB'
                   : 'TrailMind'}
           </h4>
-          {panel === 'ask' ? (
-            <>
-              <p>
-                {zh
-                  ? '前端预览 · 预设问答，尚未接入模型'
-                  : 'Preview · Preset answers, no live model'}
-              </p>
-              {questions.map((q, i) => (
-                <button className="question" key={q} onClick={() => ask(i)}>
-                  {q} ↗
-                </button>
-              ))}
-              <p aria-live="polite">{answers[answer]}</p>
-            </>
+          {panel.startsWith('ask') ? (
+            <Ask
+              key={session}
+              zh={zh}
+              initial={panel === 'ask' ? -1 : Number(panel.slice(3))}
+            />
           ) : panel === 'secret' ? (
             <>
               <Mountain size={72} />
