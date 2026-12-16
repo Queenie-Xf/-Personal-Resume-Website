@@ -84,6 +84,8 @@ function grasp(row: number, side: number, foot: boolean): Point {
   if (row === 15 && foot && side < 0) return [275, 183]
   if (row === 20 && !foot && side === 1) return [209, -104]
   if (row === 20 && foot) return side < 0 ? [108, -80] : [207, 7]
+  if(row===35 && !foot)return side>0?[309,-629]:[239,-639]
+  if(row===35 && foot)return side>0?[321,-508]:[256,-518]
   if (row === 29) return [278 + side * (foot ? 33 : 27), foot ? -344 : -452]
   if (row === 30 && foot && side === 1) return [247, heightAt(row) + 56]
 
@@ -125,7 +127,7 @@ const poseNames = [
   'Heel hook',
   'One-arm turn',
   'Double paddle',
-  'Top out',
+  'Finish match',
 ]
 const setup: Record<number, Point> = {
   1: [357, 418],
@@ -133,8 +135,8 @@ const setup: Record<number, Point> = {
   4: [149, -95],
 }
 const paddles: Point[] = [
-  [270, -478],
-  [214, -515],
+  [240, -458],
+  [211, -474],
 ]
 // Trace the contact sequence, including the launch edge and redirects.
 const linePoints = [waypoint(0),setup[1],waypoint(1),[232,315],waypoint(2),setup[3],waypoint(3),setup[4],waypoint(4),waypoint(5),grasp(29,1,false),...paddles,waypoint(6),waypoint(7)]
@@ -390,7 +392,11 @@ function Figure({ p, replay }: { p: number; replay: number }) {
   const u = paddle ? beat : 0
   const loadP = envelope(u, 0.05, 0.45, 0.5, 0.82)
   const flyP = envelope(u, 0.62, 0.82, 1.73, 2.34)
-  const shift = 1 - smooth((u - 0.5) / 1.4)
+  const shift = 1 - smooth((u - 0.42) / 1.21)
+  const top = station===7 ? smooth(p-34) : 0
+  const stand = smooth((beat-.32)/.72)
+  const match = smooth((beat-1.23)/.65)
+  const absorb = envelope(beat,.94,1.2,1.26,1.68)
   // The gripping hand stays in world space. Project shoulders and hips
   // separately around a vertical axis; the pelvis follows the shoulders.
   const lock = station === 5 ? weight * envelope(beat, 0, 0.62, 2.58, 3.28) : 0
@@ -419,7 +425,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
   const [ax, ay] = k < 0 ? approach : path[k],
     [bx, by] = path[k + 1]
   const x = paddle
-    ? 204 + 74 * shift - 14 * envelope(u, 1.65, 1.89, 1.98, 2.42)
+    ? 204 + 74 * shift - 24 * envelope(u, 1.05, 1.56, 1.66, 2.42)
     : jumping
       ? 232 + kick * 19
       : mix(
@@ -427,15 +433,15 @@ function Figure({ p, replay }: { p: number; replay: number }) {
             turn * dir * 15 -
             flag * dir * 24 +
             -pull * 25 +
-            4 * breathe,
+            4 * breathe + top*(22*stand+10*match),
           anchor[0] - 15 * Math.cos(yaw) + 8 * Math.sin(pelvis),
           lock,
         )
   const y = paddle
     ? heightAt(30) +
-      62 * shift +
+      34 * shift +
       16 * loadP -
-      12 * flyP +
+      16 * flyP +
       13 * envelope(u, 1.72, 1.93, 2.03, 2.45)
     : jumping
       ? rise
@@ -444,7 +450,7 @@ function Figure({ p, replay }: { p: number; replay: number }) {
             4 * Math.sin(f * Math.PI * 2) +
             turn * 7 -
             pull * 13 +
-            bounce * 10 -
+            bounce * 10 + top*(18*(1-stand)+9*absorb-8*stand) -
             4 * breathe,
           anchor[1] + 78 + 3 * Math.cos(yaw),
           lock,
@@ -498,13 +504,20 @@ function Figure({ p, replay }: { p: number; replay: number }) {
         ey = mix(start[1], end[1], smooth((u - 1.61) / 0.82))
         reach(x + side * 32 + 36, y + (side > 0 ? 63 : 38), flyP)
       } else {
-        const tap = side < 0 ? paddles[1] : paddles[0]
-        const arrive = side < 0 ? 1.29 : 0.91
-        const touch = smooth((u - (arrive - 0.39)) / 0.39)
-        const release = smooth((u - arrive - 0.12) / (side < 0 ? 0.34 : 0.57))
-        ex = mix(mix(start[0], tap[0], touch), end[0], release)
-        ey = mix(mix(start[1], tap[1], touch), end[1], release)
+        // Alternate palms. Release the first rail as the second takes load.
+        const first = side < 0
+        const tap = paddles[first ? 0 : 1]
+        const hit = first ? .79 : 1.11
+        const touch = smooth((u - (first ? .42 : .70))/(first ? .37 : .41))
+        const leave = smooth((u-hit-.085)/(first ? .53 : .63))
+        ex = mix(mix(start[0],tap[0],touch),end[0],leave)
+        ey = mix(mix(start[1],tap[1],touch),end[1],leave)-10*Math.sin(Math.PI*leave)
       }
+    }
+    if(top && !foot){
+      const r=side>0?smooth((beat-.46)/.58):match
+      const source=side>0?[309,-629]:[239,-639]
+      reach(mix(source[0],320+side*14,r),mix(source[1],-665,r)-9*Math.sin(Math.PI*r),top)
     }
     if (!foot && side === dir && setup[station] && p <= station * 5) {
       const source = setup[station]
@@ -895,7 +908,7 @@ function Ascent({
                       i === 9 ||
                       (!foot &&
                         i % stepCount === 0 &&
-                        (i === 10 || side === direction(i / stepCount)))
+                        (i === 10 || (i!==35 && side === direction(i / stepCount))))
                     )
                       return null
                     const near =
@@ -1037,7 +1050,7 @@ function Ascent({
         />
       </svg>
       <div className="status">
-        {Math.abs(p - index * 5) < 0.05 && index > 0 && index < 7 && (
+        {Math.abs(p - index * 5) < 0.05 && index > 0 && (
           <button className="replay" onClick={replayMove}>
             ↻{' '}
             {zh
@@ -1049,9 +1062,9 @@ function Ascent({
                   '背旗',
                   '脚跟钩挂',
                   '单手转体',
-                  '双次拍点',
+                  '连续拍点','并手完攀',
                 ][index]
-              : 'Replay move'}
+              : 'Replay '+poseNames[index]}
           </button>
         )}
         <button aria-pressed={assist} onClick={() => toggle(!assist)}>
