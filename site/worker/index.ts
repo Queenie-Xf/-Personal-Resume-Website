@@ -65,7 +65,7 @@ export default {
         return reply(400)
       const { items } = lookup(q, ids, zh)
       if (!items.length) return reply(422)
-      const result = await env.AI.run('@cf/qwen/qwen3-30b-a3b-fp8', {
+      const result = await env.AI.run('@cf/qwen/qwen3.8-27b', {
         messages: [
           {
             role: 'system',
@@ -80,7 +80,7 @@ export default {
             content: JSON.stringify({ previous, q }) + ' /no_think',
           },
         ],
-        max_tokens: 360,
+        max_completion_tokens: 720,
         temperature: 0.1,
       })
       const answer = (
@@ -93,8 +93,9 @@ export default {
       return answer && !answer.includes('<think>')
         ? reply(200, answer)
         : reply(502)
-    } catch {
-      return reply(503)
+    } catch (error) {
+      const code = String(error).match(/\b[1-9][0-9]{3,4}\b/)?.[0] || 'unavailable'
+      return Response.json({code}, {status:503,headers})
     }
   },
 }
