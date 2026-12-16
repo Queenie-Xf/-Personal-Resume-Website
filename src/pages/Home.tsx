@@ -107,6 +107,16 @@ const waypoint = (i: number): Point => [
   centers[i] + (i === 2 ? 0 : direction(i) * 53),
   heightAt(i * stepCount) - 95,
 ]
+const grips = [
+'M-23 3Q-14-16 5-13Q25-10 22 5L8 13L-17 11Z',
+'M-10 21Q-19 12-8-12Q2-29 14-17L8 9Q4 24-10 21Z',
+'M-34 1Q-32-15-16-10Q0-5 21-13Q38-15 33 4L19 12H-23Z',
+'M-26-2Q-5-23 20-12L26-4Q4-5-3 15L-16 12Z',
+'M-17-13L3-20L18-5L8 13L-15 16L-21 6Z',
+'M-19 7Q-24-18 3-20Q25-19 19 5Q13 18-6 15Z',
+'M-32 6L19-16Q34-18 30-5L-9 14Q-28 22-32 6Z',
+'M-39-4Q-33-22-11-14Q0-9 14-17Q39-22 38-2L26 12Q0 22-28 11Z',
+]
 const poseNames = [
   'Chalk up',
   'Drop knee',
@@ -994,47 +1004,15 @@ function Ascent({
                   height="84"
                   fill="transparent"
                 />
-                <circle
-                  className="halo"
-                  r="23"
-                  stroke="#9af9dc"
-                  fill="none"
-                  strokeWidth="2"
-                />
-                <circle r="35" fill="transparent" />
-                <use
-                  href="#rock"
-                  fill="url(#jade)"
-                  transform={
-                    i === 2
-                      ? 'scale(1.86 1.18)'
-                      : 'rotate(' + (left ? 16 : -16) + ') scale(1.06)'
-                  }
-                />
-                <g
-                  transform={
-                    'translate(' +
-                    offset +
-                    (index === i ? ' -43)' : i < index ? ' 62)' : ' 0)')
-                  }
-                >
-                  <rect
-                    className="tagBg"
-                    x="-64"
-                    y="-18"
-                    width="128"
-                    height="36"
-                    rx="18"
-                  />
-                  <text
-                    x="0"
-                    y="5"
-                    textAnchor="middle"
-                    fontSize="16"
-                    fontWeight="600"
-                  >
-                    {names[i]} {index === i ? '✓' : '↗'}
+                <path d={grips[i]} transform="translate(3 7)" fill="#0e1b27" opacity=".75"/>
+                <path d={grips[i]} fill="url(#jade)" stroke="#adebdc" strokeWidth=".9"/>
+                {i===5 && <ellipse cy="-5" rx="10" ry="6" fill="#254552" stroke="#82dccc"/>}
+                <circle cy="5" r="2.4" fill="#203b45"/>
+                <g transform={`translate(${offset} ${index===i?-39:i<index?49:0})`}>
+                  <text y="5" textAnchor="middle" fontSize="17" fontWeight="600" style={{paintOrder:'stroke',stroke:'#1c2735',strokeWidth:5}}>
+                    <tspan fill={index===i||preview===i||tutorial?'#88f7dd':'#e0edf6'}>{names[i]} {index===i?'':'↗'}</tspan>
                   </text>
+                  <path d="M-22 14H22" stroke="#80ead0" strokeWidth="2" opacity={index===i||preview===i?1:0}/>
                 </g>
               </a>
             )
